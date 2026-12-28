@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dept. Surgical Analytics</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 24px; background: #f8fafc; color: #0f172a; }
+    .row { display: grid; gap: 12px; margin-bottom: 16px; }
+    .kpis { grid-template-columns: repeat(4, minmax(140px, 1fr)); }
+    .charts { grid-template-columns: repeat(2, minmax(280px, 1fr)); }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; }
+    .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+    .bar-row { display: grid; grid-template-columns: 180px 1fr 64px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+    .bar-track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: flex; }
+    .bar-fill { background: #2563eb; height: 100%; }
+    .bar-op { background: #2563eb; height: 100%; }
+    .bar-prep { background: #f97316; height: 100%; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+    button { background: #0f172a; color: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>Surgical Attendance & Case Analytics</h2>
+
+  <div class="toolbar">
+    <input id="apiUrl" placeholder="Paste Apps Script /exec URL" style="min-width: 320px;" />
+    <input id="apiToken" placeholder="Optional token" style="width: 140px;" />
+    <button onclick="saveConfigAndLoad()">Connect & Refresh</button>
+    <select id="doctorFilter" onchange="loadDashboard()"><option value="">All Doctors</option></select>
+    <select id="procedureFilter" onchange="loadDashboard()"><option value="">All Procedures</option></select>
+    <input id="startDate" type="date" onchange="loadDashboard()" />
+    <input id="endDate" type="date" onchange="loadDashboard()" />
+  </div>
+
+  <div class="row kpis">
+    <div class="card"><div>Total Surgeries</div><div class="kpi-val" id="kpiSurgeries">-</div></div>
+    <div class="card"><div>Weighted Attendance %</div><div class="kpi-val" id="kpiAttendance">-</div></div>
+    <div class="card"><div>Operated Cases</div><div class="kpi-val" id="kpiOperated">-</div></div>
+    <div class="card"><div>Prepared Cases</div><div class="kpi-val" id="kpiPrepared">-</div></div>
+  </div>
+
+  <div class="row charts">
+    <div class="card">
+      <h3>Attendance Leaderboard (All Doctors)</h3>
+      <div id="leaderboard"></div>
+    </div>
+    <div class="card">
+      <h3>Operated (Blue) vs Prepared (Orange)</h3>
+      <div id="rolesChart"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 16px;">
+    <h3>Log New Surgery</h3>
+    <div class="toolbar">
+      <input id="newDate" type="date" />
+      <input id="newProcedure" placeholder="Procedure name" />
+      <button onclick="submitCase()">Submit Case</button>
+      <span id="submitStatus"></span>
+    </div>
+    <div id="rosterForm"></div>
+  </div>
+
+  <div class="card">
+    <h3>Case Log</h3>
+    <table>
+      <thead><tr><th>Date</th><th>Procedure</th><th>Doctor</th><th>Status</th><th>Role</th></tr></thead>
+      <tbody id="logBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const apiUrlEl = document.getElementById('apiUrl');
+    const apiTokenEl = document.getElementById('apiToken');
+    apiUrlEl.value = localStorage.getItem('omfs_api_url') || '';
+    apiTokenEl.value = localStorage.getItem('omfs_api_token') || '';
+
+    let rosterDoctors = [];
+
+    function saveConfigAndLoad() {
+      localStorage.setItem('omfs_api_url', apiUrlEl.value.trim());
+      localStorage.setItem('omfs_api_token', apiTokenEl.value.trim());
+      loadRoster();
+      loadDashboard();
+    }
+
+    function buildUrl(action, extra = {}) {
+      const base = apiUrlEl.value.trim();
+      const params = new URLSearchParams({ action, ...extra });
+      const token = apiTokenEl.value.trim();
+      if (token) params.set('token', token);
+      return `${base}?${params.toString()}`;
+    }
+
+    async function loadRoster() {
+      if (!apiUrlEl.value.trim()) return;
+      const res = await fetch(buildUrl('roster'));
+      const data = await res.json();
+      if (!data.ok) return;
+      rosterDoctors = data.doctors || [];
+      renderRosterForm();
+    }
+
+    function renderRosterForm() {
+      const el = document.getElementById('rosterForm');
+      el.innerHTML = rosterDoctors.map((doc) => `
+        <div style="display:flex;gap:8px;margin:4px 0;align-items:center;">
+          <span style="width:200px;">${doc}</span>
+          <select data-doc="${doc}" data-field="status">
+            <option value="Attended">Attended</option>
+            <option value="Absent">Absent</option>
+            <option value="Excused">Excused</option>
+          </select>
+          <select data-doc="${doc}" data-field="role">
+            <option value="">(No role)</option>
+            <option value="Prepared + Operated">Prepared + Operated</option>
+            <option value="Operated (Cover / Reassigned)">Operated (Cover / Reassigned)</option>
+            <option value="Prepared Only (Did Not Operate)">Prepared Only (Did Not Operate)</option>
+          </select>
+        </div>
+      `).join('');
+    }
+
+    async function loadDashboard() {
+      if (!apiUrlEl.value.trim()) return;
+      const url = buildUrl('dashboard', {
+        doctor: document.getElementById('doctorFilter').value,
+        procedure: document.getElementById('procedureFilter').value,
+        startDate: document.getElementById('startDate').value,
+        endDate: document.getElementById('endDate').value,
+      });
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!data.ok) return;
+
+      document.getElementById('kpiSurgeries').textContent = data.summary.totalSurgeries;
+      document.getElementById('kpiAttendance').textContent = `${data.summary.weightedAttendancePct}%`;
+      document.getElementById('kpiOperated').textContent = data.summary.operatedCases;
+      document.getElementById('kpiPrepared').textContent = data.summary.preparedCases;
+
+      fillSelect('doctorFilter', data.doctors, document.getElementById('doctorFilter').value);
+      fillSelect('procedureFilter', data.procedures, document.getElementById('procedureFilter').value);
+
+      document.getElementById('leaderboard').innerHTML = (data.leaderboard || []).map((d) => `
+        <div class="bar-row">
+          <span>${d.doctor}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${d.weightedAttendancePct}%"></div></div>
+          <span>${d.weightedAttendancePct}%</span>
+        </div>
+      `).join('');
+
+      const maxRole = Math.max(1, ...(data.leaderboard || []).map((d) => d.operated + d.prepared));
+      document.getElementById('rolesChart').innerHTML = (data.leaderboard || []).map((d) => `
+        <div class="bar-row">
+          <span>${d.doctor}</span>
+          <div class="bar-track">
+            <div class="bar-op" style="width:${(d.operated / maxRole) * 100}%"></div>
+            <div class="bar-prep" style="width:${(d.prepared / maxRole) * 100}%"></div>
+          </div>
+          <span>${d.operated} / ${d.prepared}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('logBody').innerHTML = (data.rows || []).slice(0, 100).map((r) => `
+        <tr><td>${r.date}</td><td>${r.procedure}</td><td>${r.doctor}</td><td>${r.status}</td><td>${r.role}</td></tr>
+      `).join('');
+    }
+
+    function fillSelect(id, items, current) {
+      const el = document.getElementById(id);
+      const firstLabel = id === 'doctorFilter' ? 'All Doctors' : 'All Procedures';
+      el.innerHTML = `<option value="">${firstLabel}</option>` +
+        (items || []).map((x) => `<option value="${x}" ${x === current ? 'selected' : ''}>${x}</option>`).join('');
+    }
+
+    async function submitCase() {
+      const statusEl = document.getElementById('submitStatus');
+      const entries = rosterDoctors.map((doc) => ({
+        doctor: doc,
+        status: document.querySelector(`select[data-doc="${doc}"][data-field="status"]`).value,
+        role: document.querySelector(`select[data-doc="${doc}"][data-field="role"]`).value,
+      }));
+
+      const payload = {
+        action: 'create_submission',
+        token: apiTokenEl.value.trim(),
+        date: document.getElementById('newDate').value,
+        procedure: document.getElementById('newProcedure').value.trim(),
+        entries,
+      };
+
+      statusEl.textContent = 'Saving...';
+      const res = await fetch(apiUrlEl.value.trim(), {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      statusEl.textContent = data.ok ? `Saved (${data.submissionId})` : `Error: ${data.error}`;
+      if (data.ok) {
+        document.getElementById('newProcedure').value = '';
+        loadDashboard();
+      }
+    }
+
+    if (apiUrlEl.value) {
+      loadRoster();
+      loadDashboard();
+    }
+  </script>
+</body>
+</html>
