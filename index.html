@@ -5,46 +5,46 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dept. Surgical Analytics</title>
   <style>
-  *, *::before, *::after { box-sizing: border-box; }
-  html, body { max-width: 100%; overflow-x: hidden; }
-  body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
-  .row { display: grid; gap: 12px; margin-bottom: 16px; }
-  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; min-width: 0; }
-  .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
-  .bar-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 64px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
-  .bar-track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: flex; min-width: 0; }
-  .bar-fill { background: #2563eb; height: 100%; }
-  .bar-op { background: #2563eb; height: 100%; }
-  .bar-prep { background: #f97316; height: 100%; }
-  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-  .toolbar > * { flex: 1 1 160px; min-width: 0; }
-  input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 100%; }
-  button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; }
-  .roster-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; align-items: center; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
-  .roster-name { flex: 1 1 180px; font-weight: 500; }
-  .roster-row select { flex: 1 1 140px; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
+    .row { display: grid; gap: 12px; margin-bottom: 16px; }
+    .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; min-width: 0; }
+    .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+    .bar-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 64px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+    .bar-track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: flex; min-width: 0; }
+    .bar-fill { background: #2563eb; height: 100%; }
+    .bar-op { background: #2563eb; height: 100%; }
+    .bar-prep { background: #f97316; height: 100%; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .toolbar > * { flex: 1 1 160px; min-width: 0; }
+    input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 100%; }
+    button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; }
+    .roster-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; align-items: center; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
+    .roster-name { flex: 1 1 180px; font-weight: 500; }
+    .roster-row select { flex: 1 1 140px; }
 
-  @media (max-width: 640px) {
-    body { margin: 12px; }
-    .kpis, .charts { grid-template-columns: 1fr; }
-    .kpi-val { font-size: 24px; }
-    .bar-row { grid-template-columns: minmax(0, 1fr) auto; }
-    .bar-row .bar-track { grid-column: 1 / -1; order: 3; }
-    .toolbar > button { width: 100%; }
-  }
-</style>
+    @media (max-width: 640px) {
+      body { margin: 12px; }
+      .kpis, .charts { grid-template-columns: 1fr; }
+      .kpi-val { font-size: 24px; }
+      .bar-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .bar-row .bar-track { grid-column: 1 / -1; order: 3; }
+      .toolbar > button { width: 100%; }
+    }
+  </style>
 </head>
 <body>
   <h2>Surgical Attendance & Case Analytics</h2>
 
   <div class="toolbar">
-    <input id="apiUrl" placeholder="Paste Apps Script /exec URL" style="min-width: 320px;" />
-    <input id="apiToken" placeholder="Optional token" style="width: 140px;" />
+    <input id="apiUrl" placeholder="Paste Apps Script /exec URL" />
+    <input id="apiToken" placeholder="Optional token" />
     <button onclick="saveConfigAndLoad()">Connect & Refresh</button>
     <select id="doctorFilter" onchange="loadDashboard()"><option value="">All Doctors</option></select>
     <select id="procedureFilter" onchange="loadDashboard()"><option value="">All Procedures</option></select>
@@ -83,10 +83,12 @@
 
   <div class="card">
     <h3>Case Log</h3>
-    <table>
-      <thead><tr><th>Date</th><th>Procedure</th><th>Doctor</th><th>Status</th><th>Role</th></tr></thead>
-      <tbody id="logBody"></tbody>
-    </table>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Procedure</th><th>Doctor</th><th>Status</th><th>Role</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
   </div>
 
   <script>
@@ -124,8 +126,8 @@
     function renderRosterForm() {
       const el = document.getElementById('rosterForm');
       el.innerHTML = rosterDoctors.map((doc) => `
-        <div style="display:flex;gap:8px;margin:4px 0;align-items:center;">
-          <span style="width:200px;">${doc}</span>
+        <div class="roster-row">
+          <span class="roster-name">${doc}</span>
           <select data-doc="${doc}" data-field="status">
             <option value="Attended">Attended</option>
             <option value="Absent">Absent</option>
