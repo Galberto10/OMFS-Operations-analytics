@@ -21,10 +21,45 @@
     .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: stretch; }
     .toolbar > * { flex: 1 1 160px; min-width: 0; }
     input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 100%; min-width: 0; }
     button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; }
+
+    .field-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      min-width: 0;
+    }
+    .field-label {
+      font-size: 11px;
+      line-height: 1.1;
+      color: #64748b;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .field-box input[type="date"] {
+      border: none;
+      padding: 0;
+      margin: 0;
+      width: 100%;
+      min-height: 22px;
+      font-size: 13px;
+      color: #0f172a;
+      background: transparent;
+    }
+    .field-hint {
+      font-size: 10px;
+      line-height: 1.1;
+      color: #94a3b8;
+    }
+
     .roster-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 0.8fr) minmax(150px, 1.2fr); gap: 8px; margin: 8px 0; align-items: center; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
     .roster-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
     .roster-row select { width: 100%; min-width: 0; }
@@ -51,8 +86,18 @@
     <button onclick="saveConfigAndLoad()">Connect & Refresh</button>
     <select id="doctorFilter" onchange="loadDashboard()"><option value="">All Doctors</option></select>
     <select id="procedureFilter" onchange="loadDashboard()"><option value="">All Procedures</option></select>
-    <input id="startDate" type="date" onchange="loadDashboard()" />
-    <input id="endDate" type="date" onchange="loadDashboard()" />
+
+    <label class="field-box" for="startDate">
+      <span class="field-label">Start date (from)</span>
+      <input id="startDate" type="date" onchange="loadDashboard()" />
+      <span class="field-hint">YYYY-MM-DD · optional</span>
+    </label>
+
+    <label class="field-box" for="endDate">
+      <span class="field-label">End date (to)</span>
+      <input id="endDate" type="date" onchange="loadDashboard()" />
+      <span class="field-hint">YYYY-MM-DD · optional</span>
+    </label>
   </div>
 
   <div class="row kpis">
@@ -76,7 +121,11 @@
   <div class="card" style="margin-bottom: 16px;">
     <h3>Log New Surgery</h3>
     <div class="toolbar">
-      <input id="newDate" type="date" />
+      <label class="field-box" for="newDate">
+        <span class="field-label">Surgery date</span>
+        <input id="newDate" type="date" />
+        <span class="field-hint">YYYY-MM-DD</span>
+      </label>
       <input id="newProcedure" placeholder="Procedure name" />
       <button onclick="submitCase()">Submit Case</button>
       <span id="submitStatus"></span>
