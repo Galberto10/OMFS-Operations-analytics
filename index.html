@@ -40,6 +40,18 @@
     .card.collapsed .collapsible-body { display: none; }
 
     .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+
+    /* KPI Card Color Themes */
+    .kpi-surgeries { background: #dcfce7; border-color: #86efac; color: #14532d; }
+    .kpi-operated { background: #f3e8ff; border-color: #d8b4fe; color: #581c87; }
+    .kpi-prepared { background: #ffedd5; border-color: #fb923c; color: #9a3412; }
+    .kpi-prepared .kpi-val { color: #ea580c; }
+
+    .att-green { background: #dcfce7; border-color: #4ade80; color: #14532d; }
+    .att-orange { background: #ffedd5; border-color: #fb923c; color: #9a3412; }
+    .att-yellow { background: #fef9c3; border-color: #facc15; color: #713f12; }
+    .att-red { background: #fee2e2; border-color: #f87171; color: #7f1d1d; }
+
     .bar-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 64px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
     .bar-track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: flex; min-width: 0; }
     .bar-fill { background: #2563eb; height: 100%; }
@@ -107,7 +119,6 @@
       border: none; padding: 0; margin: 0; width: 100%; min-height: 22px;
       font-size: 13px; color: #0f172a; background: transparent;
     }
-    .field-hint { font-size: 10px; line-height: 1.1; color: #94a3b8; }
 
     .roster-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 0.8fr) minmax(150px, 1.2fr); gap: 8px; margin: 8px 0; align-items: center; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
     .roster-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
@@ -219,33 +230,74 @@
     <h2>Surgical Attendance & Case Analytics</h2>
   </div>
 
+  <!-- Row 1: Connect & Refresh -->
   <div class="toolbar">
     <input id="apiUrl" placeholder="Paste Apps Script /exec URL" />
     <input id="apiToken" placeholder="Optional token" />
     <button onclick="saveConfigAndLoad()">Connect & Refresh</button>
+  </div>
+
+  <!-- Row 2: Log New Surgery (Collapsible) -->
+  <div class="card" id="logSurgeryCard" style="margin-bottom: 16px;">
+    <div class="card-header">
+      <h3>Log New Surgery</h3>
+      <div class="card-actions">
+        <button type="button" class="collapse-btn" id="logSurgeryToggle" onclick="toggleCard('logSurgeryCard', 'logSurgeryToggle')">Collapse</button>
+      </div>
+    </div>
+    <div class="collapsible-body">
+      <div class="toolbar">
+        <label class="field-box" for="newDate">
+          <span class="field-label">Surgery date</span>
+          <input id="newDate" type="date" />
+        </label>
+
+        <div class="procedure-picker">
+          <select id="procedurePreset" onchange="onProcedurePresetChange()" aria-label="Previous procedure names">
+            <option value="">Previous procedures (optional)</option>
+            <option value="__NEW__">+ Enter new procedure name...</option>
+          </select>
+          <input
+            id="newProcedure"
+            list="procedureList"
+            placeholder="Select previous or type new procedure"
+            oninput="onNewProcedureInput()"
+          />
+          <datalist id="procedureList"></datalist>
+        </div>
+
+        <button onclick="submitCase()">Submit Case</button>
+        <span id="submitStatus"></span>
+      </div>
+      <div id="rosterForm"></div>
+    </div>
+  </div>
+
+  <!-- Filters Toolbar (below Log New Surgery) -->
+  <div class="toolbar">
     <select id="doctorFilter" onchange="loadDashboard()"><option value="">All Doctors</option></select>
     <select id="procedureFilter" onchange="loadDashboard()"><option value="">All Procedures</option></select>
 
     <label class="field-box" for="startDate">
       <span class="field-label">Start date (from)</span>
       <input id="startDate" type="date" onchange="loadDashboard()" />
-      <span class="field-hint">YYYY-MM-DD · optional</span>
     </label>
 
     <label class="field-box" for="endDate">
       <span class="field-label">End date (to)</span>
       <input id="endDate" type="date" onchange="loadDashboard()" />
-      <span class="field-hint">YYYY-MM-DD · optional</span>
     </label>
   </div>
 
+  <!-- KPI Cards -->
   <div class="row kpis">
-    <div class="card"><div>Total Surgeries</div><div class="kpi-val" id="kpiSurgeries">-</div></div>
-    <div class="card"><div>Weighted Attendance %</div><div class="kpi-val" id="kpiAttendance">-</div></div>
-    <div class="card"><div>Operated Cases</div><div class="kpi-val" id="kpiOperated">-</div></div>
-    <div class="card"><div>Prepared Cases</div><div class="kpi-val" id="kpiPrepared">-</div></div>
+    <div class="card kpi-surgeries"><div>Total Surgeries</div><div class="kpi-val" id="kpiSurgeries">-</div></div>
+    <div class="card" id="kpiAttendanceCard"><div>Weighted Attendance %</div><div class="kpi-val" id="kpiAttendance">-</div></div>
+    <div class="card kpi-operated"><div>Residents Operated</div><div class="kpi-val" id="kpiOperated">-</div></div>
+    <div class="card kpi-prepared"><div>Prepared Cases</div><div class="kpi-val" id="kpiPrepared">-</div></div>
   </div>
 
+  <!-- Charts -->
   <div class="row charts">
     <div class="card" id="leaderboardCard">
       <div class="card-header">
@@ -272,35 +324,7 @@
     </div>
   </div>
 
-  <div class="card" style="margin-bottom: 16px;">
-    <h3>Log New Surgery</h3>
-    <div class="toolbar">
-      <label class="field-box" for="newDate">
-        <span class="field-label">Surgery date</span>
-        <input id="newDate" type="date" />
-        <span class="field-hint">YYYY-MM-DD</span>
-      </label>
-
-      <div class="procedure-picker">
-        <select id="procedurePreset" onchange="onProcedurePresetChange()" aria-label="Previous procedure names">
-          <option value="">Previous procedures (optional)</option>
-          <option value="__NEW__">+ Enter new procedure name...</option>
-        </select>
-        <input
-          id="newProcedure"
-          list="procedureList"
-          placeholder="Select previous or type new procedure"
-          oninput="onNewProcedureInput()"
-        />
-        <datalist id="procedureList"></datalist>
-      </div>
-
-      <button onclick="submitCase()">Submit Case</button>
-      <span id="submitStatus"></span>
-    </div>
-    <div id="rosterForm"></div>
-  </div>
-
+  <!-- Case Log -->
   <div class="card" id="caseLogCard">
     <div class="card-header">
       <h3>Case Log</h3>
@@ -367,6 +391,22 @@
       const btn = document.getElementById(btnId);
       const isCollapsed = card.classList.toggle('collapsed');
       btn.textContent = isCollapsed ? 'Expand' : 'Collapse';
+    }
+
+    function updateAttendanceCardColor(pct) {
+      const card = document.getElementById('kpiAttendanceCard');
+      card.classList.remove('att-green', 'att-orange', 'att-yellow', 'att-red');
+      const value = Number(pct);
+      if (isNaN(value)) return;
+      if (value > 75) {
+        card.classList.add('att-green');
+      } else if (value >= 50) {
+        card.classList.add('att-orange');
+      } else if (value >= 25) {
+        card.classList.add('att-yellow');
+      } else {
+        card.classList.add('att-red');
+      }
     }
 
     function saveConfigAndLoad() {
@@ -574,6 +614,7 @@
 
       document.getElementById('kpiSurgeries').textContent = data.summary.totalSurgeries;
       document.getElementById('kpiAttendance').textContent = `${data.summary.weightedAttendancePct}%`;
+      updateAttendanceCardColor(data.summary.weightedAttendancePct);
       document.getElementById('kpiOperated').textContent = data.summary.operatedCases;
       document.getElementById('kpiPrepared').textContent = data.summary.preparedCases;
 
