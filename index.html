@@ -7,8 +7,8 @@
 
   <!-- Home Screen Icon & Web App Meta -->
   <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="https://raw.githubusercontent.com/Galberto10/OMFS-Operations-analytics/main/logo.png" />
-  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/Galberto10/OMFS-Operations-analytics/main/logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon.png" />
+  <link rel="icon" type="image/png" href="./icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Surgical Analytics" />
@@ -359,10 +359,11 @@
   <div class="page-header">
     <div id="pageLogoWrap" class="page-logo-wrap" aria-hidden="true">
       <img
-        class="page-logo"
-        src="https://raw.githubusercontent.com/Galberto10/OMFS-Operations-analytics/main/logo.png"
-        alt="Dept. Surgical Analytics logo"
-        onerror="document.getElementById('pageLogoWrap').classList.add('is-fallback')"
+       id="pageLogoImg"
+       class="page-logo"
+       src="./icon.png"
+       alt="Dept. Surgical Analytics logo"
+       onerror="document.getElementById('pageLogoWrap').classList.add('is-fallback')"
       />
       <svg class="page-logo-fallback" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 3v18M3 12h18" />
