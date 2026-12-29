@@ -95,6 +95,27 @@
     .att-yellow { background: #fef9c3; border-color: #facc15; color: #713f12; }
     .att-red { background: #fee2e2; border-color: #f87171; color: #7f1d1d; }
 
+    /* Case Log Status & Role Badges */
+    .status-badge,
+    .role-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.35;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .status-attended { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .status-absent   { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .status-excused  { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+    .status-other    { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+
+    .role-both     { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+    .role-operated { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+    .role-prepared { background: #ffedd5; color: #c2410c; border-color: #fdba74; }
+
     .bar-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
     .bar-track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: flex; min-width: 0; }
     .bar-fill { background: #2563eb; height: 100%; }
@@ -155,13 +176,8 @@
       font-weight: 600;
       transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
-    .submit-btn-blue:hover:not(:disabled) {
-      background: #0284c7;
-      border-color: #0369a1;
-    }
-    .submit-btn-blue:active:not(:disabled) {
-      transform: scale(0.98);
-    }
+    .submit-btn-blue:hover:not(:disabled) { background: #0284c7; border-color: #0369a1; }
+    .submit-btn-blue:active:not(:disabled) { transform: scale(0.98); }
     .btn-spinner {
       width: 14px;
       height: 14px;
@@ -171,9 +187,7 @@
       animation: btnSpin 0.7s linear infinite;
       flex: 0 0 auto;
     }
-    @keyframes btnSpin {
-      to { transform: rotate(360deg); }
-    }
+    @keyframes btnSpin { to { transform: rotate(360deg); } }
 
     .roster-tools {
       display: flex;
@@ -188,13 +202,7 @@
     }
     .roster-tools > input { flex: 1 1 200px; min-width: 0; }
 
-    .log-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      margin-bottom: 10px;
-    }
+    .log-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
     .log-controls > input { flex: 1 1 220px; min-width: 0; }
     .check-pill {
       display: inline-flex;
@@ -208,24 +216,9 @@
       padding: 6px 10px;
       cursor: pointer;
     }
-    .log-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 10px;
-      font-size: 12px;
-      color: #475569;
-    }
+    .log-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: #475569; }
 
-    .procedure-picker {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      flex: 2 1 320px;
-      min-width: 0;
-    }
+    .procedure-picker { display: flex; flex-wrap: wrap; gap: 8px; flex: 2 1 320px; min-width: 0; }
     .procedure-picker > select { flex: 1 1 180px; min-width: 0; }
     .procedure-picker > input { flex: 1 1 180px; min-width: 0; }
 
@@ -267,10 +260,7 @@
       pointer-events: none;
       transition: opacity 0.2s ease;
     }
-    .success-modal.show {
-      opacity: 1;
-      pointer-events: auto;
-    }
+    .success-modal.show { opacity: 1; pointer-events: auto; }
     .success-modal-card {
       width: min(360px, 100%);
       background: #fff;
@@ -282,64 +272,19 @@
       transform: translateY(12px) scale(0.96);
       transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .success-modal.show .success-modal-card {
-      transform: translateY(0) scale(1);
-    }
-    .check-anim-wrap {
-      width: 68px;
-      height: 68px;
-      margin: 0 auto 14px;
-    }
-    .check-svg {
-      width: 68px;
-      height: 68px;
-      display: block;
-    }
-    .check-circle {
-      fill: none;
-      stroke: #16a34a;
-      stroke-width: 4;
-      stroke-linecap: round;
-      stroke-dasharray: 166;
-      stroke-dashoffset: 166;
-    }
-    .check-mark {
-      fill: none;
-      stroke: #16a34a;
-      stroke-width: 4.5;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-dasharray: 48;
-      stroke-dashoffset: 48;
-    }
-    .success-modal.show .check-circle {
-      animation: drawCircle 0.45s ease-out forwards;
-    }
-    .success-modal.show .check-mark {
-      animation: drawCheck 0.32s 0.25s ease-out forwards;
-    }
-    .success-modal-text {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 600;
-      color: #0f172a;
-      text-transform: lowercase;
-    }
-    .success-modal-sub {
-      margin: 6px 0 0;
-      font-size: 12px;
-      color: #64748b;
-    }
-    @keyframes drawCircle {
-      to { stroke-dashoffset: 0; }
-    }
-    @keyframes drawCheck {
-      to { stroke-dashoffset: 0; }
-    }
+    .success-modal.show .success-modal-card { transform: translateY(0) scale(1); }
+    .check-anim-wrap { width: 68px; height: 68px; margin: 0 auto 14px; }
+    .check-svg { width: 68px; height: 68px; display: block; }
+    .check-circle { fill: none; stroke: #16a34a; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 166; stroke-dashoffset: 166; }
+    .check-mark { fill: none; stroke: #16a34a; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 48; stroke-dashoffset: 48; }
+    .success-modal.show .check-circle { animation: drawCircle 0.45s ease-out forwards; }
+    .success-modal.show .check-mark { animation: drawCheck 0.32s 0.25s ease-out forwards; }
+    .success-modal-text { margin: 0; font-size: 16px; font-weight: 600; color: #0f172a; text-transform: lowercase; }
+    .success-modal-sub { margin: 6px 0 0; font-size: 12px; color: #64748b; }
+    @keyframes drawCircle { to { stroke-dashoffset: 0; } }
+    @keyframes drawCheck { to { stroke-dashoffset: 0; } }
 
-    @media (max-width: 900px) {
-      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
+    @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 640px) {
       body { margin: 12px; }
       .page-header h2 { font-size: 20px; }
@@ -359,11 +304,11 @@
   <div class="page-header">
     <div id="pageLogoWrap" class="page-logo-wrap" aria-hidden="true">
       <img
-       id="pageLogoImg"
-       class="page-logo"
-       src="./icon.png"
-       alt="Dept. Surgical Analytics logo"
-       onerror="document.getElementById('pageLogoWrap').classList.add('is-fallback')"
+        id="pageLogoImg"
+        class="page-logo"
+        src="./icon.png"
+        alt="Dept. Surgical Analytics logo"
+        onerror="document.getElementById('pageLogoWrap').classList.add('is-fallback')"
       />
       <svg class="page-logo-fallback" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 3v18M3 12h18" />
@@ -558,6 +503,28 @@
     const expandedDates = new Set();
     let successTimer = null;
 
+    function getStatusBadgeHtml(status) {
+      const raw = String(status || '').trim();
+      if (!raw) return '';
+      const key = raw.toLowerCase();
+      let cls = 'status-other';
+      if (key.startsWith('attend')) cls = 'status-attended';
+      else if (key.startsWith('absent')) cls = 'status-absent';
+      else if (key.startsWith('excus')) cls = 'status-excused';
+      return `<span class="status-badge ${cls}">${escapeHtml(raw)}</span>`;
+    }
+
+    function getRoleBadgeHtml(role) {
+      const raw = String(role || '').trim();
+      if (!raw) return '';
+      const key = raw.toLowerCase();
+      let cls = 'status-other';
+      if (key.includes('prepared') && key.includes('operated')) cls = 'role-both';
+      else if (key.includes('operat')) cls = 'role-operated';
+      else if (key.includes('prepar')) cls = 'role-prepared';
+      return `<span class="role-badge ${cls}">${escapeHtml(raw)}</span>`;
+    }
+
     function setSubmitButtonLoading(loading, labelText) {
       const submitBtn = document.getElementById('submitCaseBtn');
       const spinner = document.getElementById('submitBtnSpinner');
@@ -684,14 +651,11 @@
       modal.classList.add('show');
 
       if (successTimer) clearTimeout(successTimer);
-      successTimer = setTimeout(() => {
-        hideSuccessPopup();
-      }, 2200);
+      successTimer = setTimeout(() => hideSuccessPopup(), 2200);
     }
 
     function hideSuccessPopup() {
-      const modal = document.getElementById('successModal');
-      modal.classList.remove('show');
+      document.getElementById('successModal').classList.remove('show');
     }
 
     function toggleCard(cardId, btnId) {
@@ -719,15 +683,10 @@
       card.classList.remove('att-green', 'att-orange', 'att-yellow', 'att-red');
       const value = Number(pct);
       if (isNaN(value)) return;
-      if (value > 75) {
-        card.classList.add('att-green');
-      } else if (value >= 50) {
-        card.classList.add('att-orange');
-      } else if (value >= 25) {
-        card.classList.add('att-yellow');
-      } else {
-        card.classList.add('att-red');
-      }
+      if (value > 75) card.classList.add('att-green');
+      else if (value >= 50) card.classList.add('att-orange');
+      else if (value >= 25) card.classList.add('att-yellow');
+      else card.classList.add('att-red');
     }
 
     function saveConfigAndLoad() {
@@ -780,9 +739,7 @@
     }
 
     async function getApiData(action, extra = {}) {
-      if (IS_GITHUB_PAGES) {
-        return jsonpRequest(action, extra);
-      }
+      if (IS_GITHUB_PAGES) return jsonpRequest(action, extra);
       try {
         const res = await fetch(buildUrl(action, extra));
         return await res.json();
@@ -838,16 +795,12 @@
     }
 
     function markAllRosterAttended() {
-      document.querySelectorAll('#rosterForm select[data-field="status"]').forEach((sel) => {
-        sel.value = 'Attended';
-      });
+      document.querySelectorAll('#rosterForm select[data-field="status"]').forEach((sel) => { sel.value = 'Attended'; });
       saveDraft();
     }
 
     function clearAllRosterRoles() {
-      document.querySelectorAll('#rosterForm select[data-field="role"]').forEach((sel) => {
-        sel.value = '';
-      });
+      document.querySelectorAll('#rosterForm select[data-field="role"]').forEach((sel) => { sel.value = ''; });
       saveDraft();
     }
 
@@ -884,22 +837,16 @@
           .map((p) => `<option value="${escapeAttr(p)}" ${p === currentVal ? 'selected' : ''}>${escapeHtml(p)}</option>`)
           .join('');
 
-      if (presetCurrent === '__NEW__' && !currentVal) {
-        presetEl.value = '__NEW__';
-      } else if (knownProcedures.includes(currentVal)) {
-        presetEl.value = currentVal;
-      }
+      if (presetCurrent === '__NEW__' && !currentVal) presetEl.value = '__NEW__';
+      else if (knownProcedures.includes(currentVal)) presetEl.value = currentVal;
 
-      listEl.innerHTML = knownProcedures
-        .map((p) => `<option value="${escapeAttr(p)}"></option>`)
-        .join('');
+      listEl.innerHTML = knownProcedures.map((p) => `<option value="${escapeAttr(p)}"></option>`).join('');
     }
 
     function onProcedurePresetChange() {
       const presetEl = document.getElementById('procedurePreset');
       const inputEl = document.getElementById('newProcedure');
       const val = presetEl.value;
-
       if (val === '__NEW__') {
         inputEl.value = '';
         inputEl.focus();
@@ -916,11 +863,7 @@
         if (presetEl.value !== '__NEW__') presetEl.value = '';
         return;
       }
-      if (knownProcedures.includes(val)) {
-        presetEl.value = val;
-      } else {
-        presetEl.value = '__NEW__';
-      }
+      presetEl.value = knownProcedures.includes(val) ? val : '__NEW__';
     }
 
     function getFilteredLogRows() {
@@ -1024,8 +967,8 @@
                         <td>${escapeHtml(r.date || '')}</td>
                         <td>${escapeHtml(r.procedure || '')}</td>
                         <td>${escapeHtml(r.doctor || '')}</td>
-                        <td>${escapeHtml(r.status || '')}</td>
-                        <td>${escapeHtml(r.role || '')}</td>
+                        <td>${getStatusBadgeHtml(r.status)}</td>
+                        <td>${getRoleBadgeHtml(r.role)}</td>
                       </tr>
                     `).join('')}
                   </tbody>
@@ -1039,11 +982,8 @@
     }
 
     function toggleDateGroup(date) {
-      if (expandedDates.has(date)) {
-        expandedDates.delete(date);
-      } else {
-        expandedDates.add(date);
-      }
+      if (expandedDates.has(date)) expandedDates.delete(date);
+      else expandedDates.add(date);
       renderCaseLogGroups();
     }
 
@@ -1069,13 +1009,8 @@
         .replace(/"/g, '&quot;');
     }
 
-    function escapeAttr(str) {
-      return escapeHtml(str).replace(/'/g, '&#39;');
-    }
-
-    function escapeJs(str) {
-      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    }
+    function escapeAttr(str) { return escapeHtml(str).replace(/'/g, '&#39;'); }
+    function escapeJs(str) { return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
 
     function computeAnalyticsFromRows(rows) {
       const uniqueCases = new Set(rows.map((r) => r.caseNo || r.submissionId).filter(Boolean));
@@ -1091,9 +1026,7 @@
       rows.forEach((r) => {
         const doc = String(r.doctor || '').trim();
         if (!doc) return;
-        if (!byDoc.has(doc)) {
-          byDoc.set(doc, { doctor: doc, attended: 0, eligible: 0, operated: 0, prepared: 0 });
-        }
+        if (!byDoc.has(doc)) byDoc.set(doc, { doctor: doc, attended: 0, eligible: 0, operated: 0, prepared: 0 });
         const entry = byDoc.get(doc);
         const s = String(r.status || '').trim().toLowerCase();
         if (s !== '' && s !== 'not assigned' && !s.startsWith('excused')) {
@@ -1112,16 +1045,13 @@
       return {
         summary: {
           totalSurgeries: uniqueCases.size,
-          weightedAttendancePct: eligibleRows.length
-            ? Number(((attendedEligible.length / eligibleRows.length) * 100).toFixed(2))
-            : 0,
+          weightedAttendancePct: eligibleRows.length ? Number(((attendedEligible.length / eligibleRows.length) * 100).toFixed(2)) : 0,
           operatedCases,
           preparedCases,
         },
         leaderboard,
         doctors: Array.from(byDoc.keys()).sort((a, b) => a.localeCompare(b)),
-        procedures: Array.from(new Set(rows.map((r) => String(r.procedure || '').trim()).filter(Boolean)))
-          .sort((a, b) => a.localeCompare(b)),
+        procedures: Array.from(new Set(rows.map((r) => String(r.procedure || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
       };
     }
 
@@ -1133,21 +1063,18 @@
         return (b.weightedAttendancePct - a.weightedAttendancePct) || (b.operated - a.operated);
       });
 
-      document.getElementById('leaderboard').innerHTML = rows.map((d) => {
-        const eligibleText = `${d.attended}/${d.eligible}`;
-        return `
-          <div class="bar-row">
-            <span>${escapeHtml(d.doctor)}</span>
-            <div class="bar-track"><div class="bar-fill" style="width:${d.weightedAttendancePct}%"></div></div>
-            <div class="bar-meta">
-              <span>${d.weightedAttendancePct}%</span>
-              <span class="stat-pill">${eligibleText}</span>
-              <span class="stat-pill op">Op ${d.operated}</span>
-              <span class="stat-pill prep">Prep ${d.prepared}</span>
-            </div>
+      document.getElementById('leaderboard').innerHTML = rows.map((d) => `
+        <div class="bar-row">
+          <span>${escapeHtml(d.doctor)}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${d.weightedAttendancePct}%"></div></div>
+          <div class="bar-meta">
+            <span>${d.weightedAttendancePct}%</span>
+            <span class="stat-pill">${d.attended}/${d.eligible}</span>
+            <span class="stat-pill op">Op ${d.operated}</span>
+            <span class="stat-pill prep">Prep ${d.prepared}</span>
           </div>
-        `;
-      }).join('');
+        </div>
+      `).join('');
 
       const maxRole = Math.max(1, ...rows.map((d) => d.operated + d.prepared));
       document.getElementById('rolesChart').innerHTML = rows.map((d) => `
@@ -1174,12 +1101,8 @@
       const endIso = document.getElementById('endDate').value;
 
       const computedAll = computeAnalyticsFromRows(rows);
-      const doctorsList = (data && Array.isArray(data.doctors) && data.doctors.length)
-        ? data.doctors
-        : computedAll.doctors;
-      const proceduresList = (data && Array.isArray(data.procedures) && data.procedures.length)
-        ? data.procedures
-        : computedAll.procedures;
+      const doctorsList = (data && Array.isArray(data.doctors) && data.doctors.length) ? data.doctors : computedAll.doctors;
+      const proceduresList = (data && Array.isArray(data.procedures) && data.procedures.length) ? data.procedures : computedAll.procedures;
 
       fillSelect('doctorFilter', doctorsList, docFilter);
       fillSelect('procedureFilter', proceduresList, procFilter);
@@ -1215,22 +1138,15 @@
 
       allLogRows = rows;
       logLimit = LOG_PAGE_SIZE;
-      if (!lastProcedure && allLogRows.length) {
-        lastProcedure = allLogRows[0].procedure || '';
-      }
+      if (!lastProcedure && allLogRows.length) lastProcedure = allLogRows[0].procedure || '';
       renderCaseLogGroups();
     }
 
     async function loadDashboard() {
       if (hasScriptBridge() && typeof google.script.run.getDashboardData === 'function') {
         google.script.run
-          .withSuccessHandler((data) => {
-            hideErrorBanner();
-            applyDashboardData(data);
-          })
-          .withFailureHandler((err) => {
-            showErrorBanner(`Dashboard error: ${err && err.message ? err.message : 'Unable to load dashboard.'}`);
-          })
+          .withSuccessHandler((data) => { hideErrorBanner(); applyDashboardData(data); })
+          .withFailureHandler((err) => showErrorBanner(`Dashboard error: ${err && err.message ? err.message : 'Unable to load dashboard.'}`))
           .getDashboardData();
         return;
       }
@@ -1322,9 +1238,7 @@
             document.getElementById('newProcedure').value = '';
             document.getElementById('procedurePreset').value = '';
             document.getElementById('newPatientFileNo').value = '';
-            statusEl.textContent = data && data.duplicate
-              ? `Already saved (${data.caseNo || ''})`
-              : `Saved (${data && data.caseNo ? data.caseNo : ''})`;
+            statusEl.textContent = data && data.duplicate ? `Already saved (${data.caseNo || ''})` : `Saved (${data && data.caseNo ? data.caseNo : ''})`;
             showSuccessPopup(data && data.caseNo ? data.caseNo : '');
             loadDashboard();
             isSubmittingCase = false;
