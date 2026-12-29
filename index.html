@@ -81,6 +81,16 @@
     input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 100%; min-width: 0; }
     button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; }
 
+    .procedure-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 2 1 320px;
+      min-width: 0;
+    }
+    .procedure-picker > select { flex: 1 1 180px; min-width: 0; }
+    .procedure-picker > input { flex: 1 1 180px; min-width: 0; }
+
     .field-box {
       display: flex;
       flex-direction: column;
@@ -185,7 +195,21 @@
         <input id="newDate" type="date" />
         <span class="field-hint">YYYY-MM-DD</span>
       </label>
-      <input id="newProcedure" placeholder="Procedure name" />
+
+      <div class="procedure-picker">
+        <select id="procedurePreset" onchange="onProcedurePresetChange()" aria-label="Previous procedure names">
+          <option value="">Previous procedures (optional)</option>
+          <option value="__NEW__">+ Enter new procedure name...</option>
+        </select>
+        <input
+          id="newProcedure"
+          list="procedureList"
+          placeholder="Select previous or type new procedure"
+          oninput="onNewProcedureInput()"
+        />
+        <datalist id="procedureList"></datalist>
+      </div>
+
       <button onclick="submitCase()">Submit Case</button>
       <span id="submitStatus"></span>
     </div>
@@ -212,6 +236,7 @@
     apiTokenEl.value = localStorage.getItem('omfs_api_token') || '';
 
     let rosterDoctors = [];
+    let knownProcedures = [];
     let latestLogRows = [];
     const expandedDates = new Set();
     let initializedDateGroups = false;
@@ -251,13 +276,13 @@
       const el = document.getElementById('rosterForm');
       el.innerHTML = rosterDoctors.map((doc) => `
         <div class="roster-row">
-          <span class="roster-name">${doc}</span>
-          <select data-doc="${doc}" data-field="status">
+          <span class="roster-name">${escapeHtml(doc)}</span>
+          <select data-doc="${escapeAttr(doc)}" data-field="status">
             <option value="Attended">Attended</option>
             <option value="Absent">Absent</option>
             <option value="Excused">Excused</option>
           </select>
-          <select data-doc="${doc}" data-field="role">
+          <select data-doc="${escapeAttr(doc)}" data-field="role">
             <option value="">(No role)</option>
             <option value="Prepared + Operated">Prepared + Operated</option>
             <option value="Operated (Cover / Reassigned)">Operated (Cover / Reassigned)</option>
@@ -265,6 +290,62 @@
           </select>
         </div>
       `).join('');
+    }
+
+    function syncProcedureOptions(procedures) {
+      knownProcedures = Array.from(new Set((procedures || []).map((p) => String(p || '').trim()).filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b));
+
+      const presetEl = document.getElementById('procedurePreset');
+      const inputEl = document.getElementById('newProcedure');
+      const listEl = document.getElementById('procedureList');
+
+      const currentVal = inputEl.value.trim();
+      const presetCurrent = presetEl.value;
+
+      presetEl.innerHTML =
+        '<option value="">Previous procedures (optional)</option>' +
+        '<option value="__NEW__">+ Enter new procedure name...</option>' +
+        knownProcedures
+          .map((p) => `<option value="${escapeAttr(p)}" ${p === currentVal ? 'selected' : ''}>${escapeHtml(p)}</option>`)
+          .join('');
+
+      if (presetCurrent === '__NEW__' && !currentVal) {
+        presetEl.value = '__NEW__';
+      } else if (knownProcedures.includes(currentVal)) {
+        presetEl.value = currentVal;
+      }
+
+      listEl.innerHTML = knownProcedures
+        .map((p) => `<option value="${escapeAttr(p)}"></option>`)
+        .join('');
+    }
+
+    function onProcedurePresetChange() {
+      const presetEl = document.getElementById('procedurePreset');
+      const inputEl = document.getElementById('newProcedure');
+      const val = presetEl.value;
+
+      if (val === '__NEW__') {
+        inputEl.value = '';
+        inputEl.focus();
+      } else if (val) {
+        inputEl.value = val;
+      }
+    }
+
+    function onNewProcedureInput() {
+      const presetEl = document.getElementById('procedurePreset');
+      const val = document.getElementById('newProcedure').value.trim();
+      if (!val) {
+        if (presetEl.value !== '__NEW__') presetEl.value = '';
+        return;
+      }
+      if (knownProcedures.includes(val)) {
+        presetEl.value = val;
+      } else {
+        presetEl.value = '__NEW__';
+      }
     }
 
     function groupRowsByDate(rows) {
@@ -377,6 +458,7 @@
 
       fillSelect('doctorFilter', data.doctors, document.getElementById('doctorFilter').value);
       fillSelect('procedureFilter', data.procedures, document.getElementById('procedureFilter').value);
+      syncProcedureOptions(data.procedures || []);
 
       document.getElementById('leaderboard').innerHTML = (data.leaderboard || []).map((d) => `
         <div class="bar-row">
@@ -411,6 +493,15 @@
 
     async function submitCase() {
       const statusEl = document.getElementById('submitStatus');
+      const presetVal = document.getElementById('procedurePreset').value;
+      const typedVal = document.getElementById('newProcedure').value.trim();
+      const procedure = typedVal || (presetVal && presetVal !== '__NEW__' ? presetVal : '');
+
+      if (!procedure) {
+        statusEl.textContent = 'Select or enter a procedure name.';
+        return;
+      }
+
       const entries = rosterDoctors.map((doc) => ({
         doctor: doc,
         status: document.querySelector(`select[data-doc="${doc}"][data-field="status"]`).value,
@@ -421,7 +512,7 @@
         action: 'create_submission',
         token: apiTokenEl.value.trim(),
         date: document.getElementById('newDate').value,
-        procedure: document.getElementById('newProcedure').value.trim(),
+        procedure,
         entries,
       };
 
@@ -434,6 +525,7 @@
       statusEl.textContent = data.ok ? `Saved (${data.submissionId})` : `Error: ${data.error}`;
       if (data.ok) {
         document.getElementById('newProcedure').value = '';
+        document.getElementById('procedurePreset').value = '';
         loadDashboard();
       }
     }
