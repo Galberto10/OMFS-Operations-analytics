@@ -9,6 +9,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="https://github.com/Galberto10/OMFS-Operations-analytics/blob/5fa951c4dc7b869397655e5c239242715e62d817/icon.png?raw=true" />
   <link rel="icon" type="image/png" href="https://github.com/Galberto10/OMFS-Operations-analytics/blob/5fa951c4dc7b869397655e5c239242715e62d817/icon.png?raw=true" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Surgical Analytics" />
   <meta name="theme-color" content="#0f172a" />
@@ -537,6 +538,7 @@
   <script>
     const DRAFT_KEY = 'omfs_surgery_draft_v1';
     const LOG_PAGE_SIZE = 300;
+    const IS_GITHUB_PAGES = location.hostname.endsWith('github.io');
 
     const apiUrlEl = document.getElementById('apiUrl');
     const apiTokenEl = document.getElementById('apiToken');
@@ -743,14 +745,58 @@
       return `${base}?${params.toString()}`;
     }
 
+    function jsonpRequest(action, extra = {}) {
+      return new Promise((resolve, reject) => {
+        const base = apiUrlEl.value.trim();
+        if (!base) return reject(new Error('Missing /exec URL'));
+
+        const cbName = `__omfs_cb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const url = buildUrl(action, { ...extra, callback: cbName });
+        const script = document.createElement('script');
+
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('JSONP request timed out'));
+        }, 15000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+          script.remove();
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('JSONP load failed (check /exec access, token, and Code.gs callback support)'));
+        };
+        script.src = url;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function getApiData(action, extra = {}) {
+      if (IS_GITHUB_PAGES) {
+        return jsonpRequest(action, extra);
+      }
+      try {
+        const res = await fetch(buildUrl(action, extra));
+        return await res.json();
+      } catch (_) {
+        return jsonpRequest(action, extra);
+      }
+    }
+
     async function loadRoster() {
       if (hasScriptBridge()) return;
       if (!apiUrlEl.value.trim()) return;
       try {
-        const res = await fetch(buildUrl('roster'));
-        const data = await res.json();
-        if (!data.ok) {
-          showErrorBanner(`Roster error: ${data.error || 'Unable to load roster.'}`);
+        const data = await getApiData('roster');
+        if (!data || !data.ok) {
+          showErrorBanner(`Roster error: ${(data && data.error) || 'Unable to load roster.'}`);
           return;
         }
         rosterDoctors = data.doctors || [];
@@ -1191,18 +1237,15 @@
       const apiUrl = apiUrlEl.value.trim();
       if (!apiUrl) return;
 
-      const url = buildUrl('dashboard', {
-        doctor: document.getElementById('doctorFilter').value,
-        procedure: document.getElementById('procedureFilter').value,
-        startDate: document.getElementById('startDate').value,
-        endDate: document.getElementById('endDate').value,
-      });
-
       try {
-        const res = await fetch(url);
-        const data = await res.json();
-        if (!data.ok) {
-          showErrorBanner(`Dashboard error: ${data.error || 'Unable to load dashboard.'}`);
+        const data = await getApiData('dashboard', {
+          doctor: document.getElementById('doctorFilter').value,
+          procedure: document.getElementById('procedureFilter').value,
+          startDate: document.getElementById('startDate').value,
+          endDate: document.getElementById('endDate').value,
+        });
+        if (!data || !data.ok) {
+          showErrorBanner(`Dashboard error: ${(data && data.error) || 'Unable to load dashboard.'}`);
           return;
         }
         hideErrorBanner();
@@ -1300,8 +1343,25 @@
       try {
         const res = await fetch(apiUrlEl.value.trim(), {
           method: 'POST',
+          mode: IS_GITHUB_PAGES ? 'no-cors' : 'cors',
           body: JSON.stringify(payload),
         });
+
+        if (IS_GITHUB_PAGES && res.type === 'opaque') {
+          hideErrorBanner();
+          pendingClientRequestId = null;
+          lastProcedure = procedure;
+          localStorage.setItem('omfs_last_procedure', procedure);
+          localStorage.removeItem(DRAFT_KEY);
+          document.getElementById('newProcedure').value = '';
+          document.getElementById('procedurePreset').value = '';
+          document.getElementById('newPatientFileNo').value = '';
+          statusEl.textContent = 'Sent (verify in Case Log)';
+          showSuccessPopup(payload.clientRequestId);
+          setTimeout(() => loadDashboard(), 1500);
+          return;
+        }
+
         const data = await res.json();
         statusEl.textContent = data.ok
           ? (data.deduplicated ? `Already saved (${data.submissionId})` : `Saved (${data.submissionId})`)
@@ -1338,4 +1398,4 @@
     }
   </script>
 </body>
-</html
+</html>
