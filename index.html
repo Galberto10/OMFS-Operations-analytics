@@ -113,6 +113,91 @@
     .roster-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
     .roster-row select { width: 100%; min-width: 0; }
 
+    /* Success Pop-up Modal */
+    .success-modal {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(2px);
+      z-index: 9999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .success-modal.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .success-modal-card {
+      width: min(360px, 100%);
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 24px 22px;
+      text-align: center;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+      transform: translateY(12px) scale(0.96);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .success-modal.show .success-modal-card {
+      transform: translateY(0) scale(1);
+    }
+    .check-anim-wrap {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 14px;
+    }
+    .check-svg {
+      width: 68px;
+      height: 68px;
+      display: block;
+    }
+    .check-circle {
+      fill: none;
+      stroke: #16a34a;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-dasharray: 166;
+      stroke-dashoffset: 166;
+    }
+    .check-mark {
+      fill: none;
+      stroke: #16a34a;
+      stroke-width: 4.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 48;
+      stroke-dashoffset: 48;
+    }
+    .success-modal.show .check-circle {
+      animation: drawCircle 0.45s ease-out forwards;
+    }
+    .success-modal.show .check-mark {
+      animation: drawCheck 0.32s 0.25s ease-out forwards;
+    }
+    .success-modal-text {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: #0f172a;
+      text-transform: lowercase;
+    }
+    .success-modal-sub {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: #64748b;
+    }
+    @keyframes drawCircle {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes drawCheck {
+      to { stroke-dashoffset: 0; }
+    }
+
     @media (max-width: 640px) {
       body { margin: 12px; }
       .page-header h2 { font-size: 20px; }
@@ -229,6 +314,20 @@
     </div>
   </div>
 
+  <!-- Success Pop-up Modal -->
+  <div id="successModal" class="success-modal" role="dialog" aria-live="polite" aria-modal="true" onclick="hideSuccessPopup()">
+    <div class="success-modal-card" onclick="event.stopPropagation()">
+      <div class="check-anim-wrap">
+        <svg class="check-svg" viewBox="0 0 60 60" aria-hidden="true">
+          <circle class="check-circle" cx="30" cy="30" r="26" />
+          <path class="check-mark" d="M18 31.5 L26.5 40 L43 22" />
+        </svg>
+      </div>
+      <p class="success-modal-text">procedure logged successfully</p>
+      <p id="successModalSub" class="success-modal-sub"></p>
+    </div>
+  </div>
+
   <script>
     const apiUrlEl = document.getElementById('apiUrl');
     const apiTokenEl = document.getElementById('apiToken');
@@ -240,6 +339,28 @@
     let latestLogRows = [];
     const expandedDates = new Set();
     let initializedDateGroups = false;
+    let successTimer = null;
+
+    function showSuccessPopup(submissionId = '') {
+      const modal = document.getElementById('successModal');
+      const subEl = document.getElementById('successModalSub');
+      subEl.textContent = submissionId ? `ID: ${submissionId}` : '';
+
+      // Restart SVG stroke animation reliably
+      modal.classList.remove('show');
+      void modal.offsetWidth;
+      modal.classList.add('show');
+
+      if (successTimer) clearTimeout(successTimer);
+      successTimer = setTimeout(() => {
+        hideSuccessPopup();
+      }, 2200);
+    }
+
+    function hideSuccessPopup() {
+      const modal = document.getElementById('successModal');
+      modal.classList.remove('show');
+    }
 
     function toggleCard(cardId, btnId) {
       const card = document.getElementById(cardId);
@@ -526,6 +647,7 @@
       if (data.ok) {
         document.getElementById('newProcedure').value = '';
         document.getElementById('procedurePreset').value = '';
+        showSuccessPopup(data.submissionId || '');
         loadDashboard();
       }
     }
