@@ -6,8 +6,8 @@
   <title>Dept. Surgical Analytics</title>
 
   <!-- Home Screen Icon & Web App Meta -->
- <link rel="apple-touch-icon" sizes="180x180" href="icon.png?v=2" />
- <link rel="icon" type="image/png" href="icon.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon.png?v=3" />
+  <link rel="icon" type="image/png" href="icon.png?v=3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Surgical Analytics" />
   <meta name="theme-color" content="#0f172a" />
@@ -16,6 +16,9 @@
     *, *::before, *::after { box-sizing: border-box; }
     html, body { max-width: 100%; overflow-x: hidden; }
     body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
+    .page-header { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+    .page-logo { width: 38px; height: 38px; border-radius: 9px; object-fit: cover; border: 1px solid #cbd5e1; background: #fff; flex: 0 0 auto; }
+    .page-header h2 { margin: 0; font-size: 24px; line-height: 1.2; }
     .row { display: grid; gap: 12px; margin-bottom: 16px; }
     .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -74,6 +77,8 @@
 
     @media (max-width: 640px) {
       body { margin: 12px; }
+      .page-header h2 { font-size: 20px; }
+      .page-logo { width: 34px; height: 34px; }
       .card { padding: 12px; }
       .kpis, .charts { grid-template-columns: 1fr; }
       .kpi-val { font-size: 24px; }
@@ -86,7 +91,10 @@
   </style>
 </head>
 <body>
-  <h2>Surgical Attendance & Case Analytics</h2>
+  <div class="page-header">
+    <img class="page-logo" src="icon.png?v=3" alt="Dept. Surgical Analytics logo" />
+    <h2>Surgical Attendance & Case Analytics</h2>
+  </div>
 
   <div class="toolbar">
     <input id="apiUrl" placeholder="Paste Apps Script /exec URL" />
