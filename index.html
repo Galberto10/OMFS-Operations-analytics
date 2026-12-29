@@ -6,6 +6,7 @@
   <title>Dept. Surgical Analytics</title>
 
   <!-- Home Screen Icon & Web App Meta -->
+  <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="icon.png?v=3" />
   <link rel="icon" type="image/png" href="icon.png?v=3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -136,6 +137,25 @@
       background: #f8fafc;
     }
     .roster-tools > input { flex: 1 1 200px; min-width: 0; }
+
+    .log-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .log-controls > input { flex: 1 1 220px; min-width: 0; }
+    .log-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      font-size: 12px;
+      color: #475569;
+    }
 
     .procedure-picker {
       display: flex;
@@ -299,7 +319,7 @@
       <div class="toolbar">
         <label class="field-box" for="newDate">
           <span class="field-label">Surgery date</span>
-          <input id="newDate" type="date" />
+          <input id="newDate" type="date" onchange="saveDraft()" />
         </label>
 
         <div class="procedure-picker">
@@ -311,12 +331,13 @@
             id="newProcedure"
             list="procedureList"
             placeholder="Select previous or type new procedure"
-            oninput="onNewProcedureInput()"
+            oninput="onNewProcedureInput(); saveDraft();"
           />
           <datalist id="procedureList"></datalist>
         </div>
 
         <button type="button" class="secondary-btn" onclick="copyLastProcedure()">Copy Last Procedure</button>
+        <button type="button" class="secondary-btn" onclick="clearDraft()">Clear Draft</button>
         <button id="submitCaseBtn" type="button" onclick="submitCase()">Submit Case</button>
         <span id="submitStatus"></span>
       </div>
@@ -400,7 +421,14 @@
       </div>
     </div>
     <div class="collapsible-body">
+      <div class="log-controls">
+        <input id="caseLogSearch" type="search" placeholder="Search doctor, procedure, status, or role..." oninput="resetLogLimitAndRender()" />
+      </div>
       <div id="caseLogGroups" class="date-groups"></div>
+      <div class="log-footer">
+        <span id="caseLogCount"></span>
+        <button id="loadMoreLogsBtn" type="button" class="secondary-btn" onclick="loadMoreLogs()">Load more rows</button>
+      </div>
     </div>
   </div>
 
@@ -419,6 +447,9 @@
   </div>
 
   <script>
+    const DRAFT_KEY = 'omfs_surgery_draft_v1';
+    const LOG_PAGE_SIZE = 300;
+
     const apiUrlEl = document.getElementById('apiUrl');
     const apiTokenEl = document.getElementById('apiToken');
     const newDateEl = document.getElementById('newDate');
@@ -428,8 +459,10 @@
     let rosterDoctors = [];
     let knownProcedures = [];
     let latestLeaderboard = [];
-    let latestLogRows = [];
+    let allLogRows = [];
+    let logLimit = LOG_PAGE_SIZE;
     let lastProcedure = localStorage.getItem('omfs_last_procedure') || '';
+    let pendingClientRequestId = null;
     let isSubmittingCase = false;
     const expandedDates = new Set();
     let successTimer = null;
@@ -452,6 +485,58 @@
       return `${y}-${m}-${d}`;
     }
 
+    function saveDraft() {
+      const entries = {};
+      document.querySelectorAll('#rosterForm .roster-row').forEach((row) => {
+        const statusSel = row.querySelector('select[data-field="status"]');
+        const roleSel = row.querySelector('select[data-field="role"]');
+        const doc = statusSel ? statusSel.getAttribute('data-doc') : '';
+        if (doc) {
+          entries[doc] = {
+            status: statusSel.value,
+            role: roleSel ? roleSel.value : '',
+          };
+        }
+      });
+
+      const draft = {
+        date: newDateEl.value,
+        procedure: document.getElementById('newProcedure').value,
+        preset: document.getElementById('procedurePreset').value,
+        entries,
+      };
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    }
+
+    function restoreDraft() {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      try {
+        const draft = JSON.parse(raw);
+        if (draft.date) newDateEl.value = draft.date;
+        if (draft.procedure) document.getElementById('newProcedure').value = draft.procedure;
+        if (draft.preset) document.getElementById('procedurePreset').value = draft.preset;
+
+        const entries = draft.entries || {};
+        Object.keys(entries).forEach((doc) => {
+          const statusSel = document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="status"]`);
+          const roleSel = document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="role"]`);
+          if (statusSel && entries[doc].status) statusSel.value = entries[doc].status;
+          if (roleSel && entries[doc].role !== undefined) roleSel.value = entries[doc].role;
+        });
+      } catch (_) {}
+    }
+
+    function clearDraft() {
+      localStorage.removeItem(DRAFT_KEY);
+      newDateEl.value = getTodayLocalIso();
+      document.getElementById('newProcedure').value = '';
+      document.getElementById('procedurePreset').value = '';
+      markAllRosterAttended();
+      clearAllRosterRoles();
+      document.getElementById('submitStatus').textContent = 'Draft cleared.';
+    }
+
     if (!newDateEl.value) {
       newDateEl.value = getTodayLocalIso();
     }
@@ -467,6 +552,8 @@
       document.getElementById('procedureFilter').value = '';
       document.getElementById('startDate').value = '';
       document.getElementById('endDate').value = '';
+      document.getElementById('caseLogSearch').value = '';
+      logLimit = LOG_PAGE_SIZE;
       loadDashboard();
     }
 
@@ -553,6 +640,7 @@
         }
         rosterDoctors = data.doctors || [];
         renderRosterForm();
+        restoreDraft();
       } catch (err) {
         showErrorBanner(`Roster request failed: ${err.message || 'Network error'}`);
       }
@@ -563,12 +651,12 @@
       el.innerHTML = rosterDoctors.map((doc) => `
         <div class="roster-row" data-doc-name="${escapeAttr(doc.toLowerCase())}">
           <span class="roster-name">${escapeHtml(doc)}</span>
-          <select data-doc="${escapeAttr(doc)}" data-field="status">
+          <select data-doc="${escapeAttr(doc)}" data-field="status" onchange="saveDraft()">
             <option value="Attended">Attended</option>
             <option value="Absent">Absent</option>
             <option value="Excused">Excused</option>
           </select>
-          <select data-doc="${escapeAttr(doc)}" data-field="role">
+          <select data-doc="${escapeAttr(doc)}" data-field="role" onchange="saveDraft()">
             <option value="">(No role)</option>
             <option value="Prepared + Operated">Prepared + Operated</option>
             <option value="Operated (Cover / Reassigned)">Operated (Cover / Reassigned)</option>
@@ -591,17 +679,19 @@
       document.querySelectorAll('#rosterForm select[data-field="status"]').forEach((sel) => {
         sel.value = 'Attended';
       });
+      saveDraft();
     }
 
     function clearAllRosterRoles() {
       document.querySelectorAll('#rosterForm select[data-field="role"]').forEach((sel) => {
         sel.value = '';
       });
+      saveDraft();
     }
 
     function copyLastProcedure() {
       const statusEl = document.getElementById('submitStatus');
-      const fallback = latestLogRows.find((r) => r && r.procedure)?.procedure || '';
+      const fallback = allLogRows.find((r) => r && r.procedure)?.procedure || '';
       const proc = lastProcedure || fallback;
       if (!proc) {
         statusEl.textContent = 'No previous procedure to copy.';
@@ -610,6 +700,7 @@
       const inputEl = document.getElementById('newProcedure');
       inputEl.value = proc;
       onNewProcedureInput();
+      saveDraft();
       statusEl.textContent = 'Copied last procedure.';
     }
 
@@ -653,6 +744,7 @@
       } else if (val) {
         inputEl.value = val;
       }
+      saveDraft();
     }
 
     function onNewProcedureInput() {
@@ -669,6 +761,25 @@
       }
     }
 
+    function getFilteredLogRows() {
+      const q = (document.getElementById('caseLogSearch').value || '').trim().toLowerCase();
+      if (!q) return allLogRows;
+      return allLogRows.filter((r) => {
+        const hay = `${r.date || ''} ${r.procedure || ''} ${r.doctor || ''} ${r.status || ''} ${r.role || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function resetLogLimitAndRender() {
+      logLimit = LOG_PAGE_SIZE;
+      renderCaseLogGroups();
+    }
+
+    function loadMoreLogs() {
+      logLimit += LOG_PAGE_SIZE;
+      renderCaseLogGroups();
+    }
+
     function groupRowsByDate(rows) {
       const map = new Map();
       for (const r of rows) {
@@ -679,10 +790,17 @@
       return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
     }
 
-    function renderCaseLogGroups(rows) {
+    function renderCaseLogGroups() {
+      const filtered = getFilteredLogRows();
+      const visibleRows = filtered.slice(0, logLimit);
       const container = document.getElementById('caseLogGroups');
-      const grouped = groupRowsByDate(rows);
+      const countEl = document.getElementById('caseLogCount');
+      const loadMoreBtn = document.getElementById('loadMoreLogsBtn');
 
+      countEl.textContent = `Showing ${visibleRows.length} of ${filtered.length} rows`;
+      loadMoreBtn.style.display = visibleRows.length < filtered.length ? 'inline-block' : 'none';
+
+      const grouped = groupRowsByDate(visibleRows);
       if (!grouped.length) {
         container.innerHTML = '<div style="color:#64748b;font-size:13px;">No matching cases found.</div>';
         return;
@@ -726,16 +844,21 @@
       } else {
         expandedDates.add(date);
       }
-      renderCaseLogGroups(latestLogRows);
+      renderCaseLogGroups();
     }
 
     function setAllDateGroups(expand) {
-      const grouped = groupRowsByDate(latestLogRows);
+      const grouped = groupRowsByDate(getFilteredLogRows().slice(0, logLimit));
       expandedDates.clear();
       if (expand) {
         for (const [date] of grouped) expandedDates.add(date);
       }
-      renderCaseLogGroups(latestLogRows);
+      renderCaseLogGroups();
+    }
+
+    function cssEscape(str) {
+      if (window.CSS && typeof CSS.escape === 'function') return CSS.escape(str);
+      return String(str).replace(/["\\]/g, '\\$&');
     }
 
     function escapeHtml(str) {
@@ -825,11 +948,12 @@
         latestLeaderboard = data.leaderboard || [];
         renderLeaderboardCharts();
 
-        latestLogRows = (data.rows || []).slice(0, 300);
-        if (!lastProcedure && latestLogRows.length) {
-          lastProcedure = latestLogRows[0].procedure || '';
+        allLogRows = data.rows || [];
+        logLimit = LOG_PAGE_SIZE;
+        if (!lastProcedure && allLogRows.length) {
+          lastProcedure = allLogRows[0].procedure || '';
         }
-        renderCaseLogGroups(latestLogRows);
+        renderCaseLogGroups();
       } catch (err) {
         showErrorBanner(`Dashboard request failed: ${err.message || 'Network error'}`);
       }
@@ -856,14 +980,21 @@
         return;
       }
 
+      if (!pendingClientRequestId) {
+        pendingClientRequestId =
+          (window.crypto && crypto.randomUUID && crypto.randomUUID()) ||
+          `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      }
+
       const entries = rosterDoctors.map((doc) => ({
         doctor: doc,
-        status: document.querySelector(`select[data-doc="${doc}"][data-field="status"]`).value,
-        role: document.querySelector(`select[data-doc="${doc}"][data-field="role"]`).value,
+        status: document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="status"]`).value,
+        role: document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="role"]`).value,
       }));
 
       const payload = {
         action: 'create_submission',
+        clientRequestId: pendingClientRequestId,
         token: apiTokenEl.value.trim(),
         date: newDateEl.value,
         procedure,
@@ -880,11 +1011,16 @@
           body: JSON.stringify(payload),
         });
         const data = await res.json();
-        statusEl.textContent = data.ok ? `Saved (${data.submissionId})` : `Error: ${data.error}`;
+        statusEl.textContent = data.ok
+          ? (data.deduplicated ? `Already saved (${data.submissionId})` : `Saved (${data.submissionId})`)
+          : `Error: ${data.error}`;
+
         if (data.ok) {
           hideErrorBanner();
+          pendingClientRequestId = null;
           lastProcedure = procedure;
           localStorage.setItem('omfs_last_procedure', procedure);
+          localStorage.removeItem(DRAFT_KEY);
           document.getElementById('newProcedure').value = '';
           document.getElementById('procedurePreset').value = '';
           showSuccessPopup(data.submissionId || '');
@@ -901,6 +1037,7 @@
       }
     }
 
+    restoreDraft();
     if (apiUrlEl.value) {
       loadRoster();
       loadDashboard();
