@@ -16,6 +16,7 @@
       --err: #ef4444;
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, sans-serif;
@@ -77,7 +78,7 @@
           <span id="submitSpinner" class="spinner" hidden></span>
           <span id="submitLabel">Submit Case</span>
         </button>
-        <span id="submitStatus" role="status" aria-live="polite"></span>
+        <span id="submitStatus" role="status" aria-live="polite">Loading dashboard...</span>
       </div>
     </div>
 
@@ -102,8 +103,8 @@
           </select>
         </div>
         <div class="row">
-          <label><input type="checkbox" checked onchange="toggleCol('caseNo', this.checked)" /> Case_#</label>
-          <label><input type="checkbox" checked onchange="toggleCol('patientFileNo', this.checked)" /> Patient_File_No</label>
+          <label><input id="toggleCaseNo" type="checkbox" checked onchange="toggleCol('caseNo', this.checked)" /> Case_#</label>
+          <label><input id="toggleFileNo" type="checkbox" checked onchange="toggleCol('patientFileNo', this.checked)" /> Patient_File_No</label>
           <button type="button" onclick="exportCsv()">Export CSV</button>
           <button type="button" onclick="refreshDashboard()">Refresh</button>
         </div>
@@ -138,20 +139,22 @@
       return 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
     }
 
+    function setStatus_(message, isError) {
+      const status = document.getElementById('submitStatus');
+      status.textContent = message || '';
+      status.className = isError ? 'status-err' : 'status-ok';
+    }
+
     function setSubmitState_(locked, message, isError) {
       isSubmitting = locked;
       const btn = document.getElementById('submitBtn');
       const spinner = document.getElementById('submitSpinner');
       const label = document.getElementById('submitLabel');
-      const status = document.getElementById('submitStatus');
 
       btn.disabled = locked;
       spinner.hidden = !locked;
       label.textContent = locked ? 'Saving...' : 'Submit Case';
-      if (message !== undefined) {
-        status.textContent = message;
-        status.className = isError ? 'status-err' : 'status-ok';
-      }
+      if (message !== undefined) setStatus_(message, isError);
     }
 
     function handleSurgicalSubmit() {
@@ -177,6 +180,11 @@
 
       setSubmitState_(true, 'Saving case with idempotency lock...', false);
 
+      if (!(window.google && google.script && google.script.run)) {
+        setSubmitState_(false, 'Apps Script bridge unavailable in this preview.', true);
+        return;
+      }
+
       google.script.run
         .withSuccessHandler((res) => {
           activeRequestId = null;
@@ -195,11 +203,21 @@
     }
 
     function refreshDashboard() {
+      if (!(window.google && google.script && google.script.run)) {
+        setStatus_('Apps Script bridge unavailable in this preview.', true);
+        return;
+      }
+      setStatus_('Loading Normalized Log...', false);
+
       google.script.run
         .withSuccessHandler((data) => {
-          allRows = (data && data.rows) || [];
+          allRows = (data && Array.isArray(data.rows)) ? data.rows : [];
           populateDoctorFilter();
           renderTable();
+          setStatus_(`Loaded ${allRows.length} rows.`, false);
+        })
+        .withFailureHandler((err) => {
+          setStatus_('Load error: ' + (err && err.message ? err.message : 'Check deployment/permissions'), true);
         })
         .getDashboardData();
     }
@@ -271,11 +289,8 @@
     }
 
     function syncColumnVisibility() {
-      const checkboxes = document.querySelectorAll('input[type="checkbox"][onchange*="toggleCol"]');
-      checkboxes.forEach(cb => {
-        const match = cb.getAttribute('onchange').match(/toggleCol\('([^']+)'/);
-        if (match) toggleCol(match[1], cb.checked);
-      });
+      toggleCol('caseNo', document.getElementById('toggleCaseNo').checked);
+      toggleCol('patientFileNo', document.getElementById('toggleFileNo').checked);
     }
 
     function exportCsv() {
@@ -304,6 +319,8 @@
         .replace(/"/g, '&quot;');
     }
 
+    document.getElementById('caseDate').value = new Date().toISOString().slice(0, 10);
+    setSubmitState_(false);
     refreshDashboard();
   </script>
 </body>
