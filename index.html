@@ -23,15 +23,59 @@
     .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; min-width: 0; overflow: hidden; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .card-header h3 { margin: 0; font-size: 17px; }
+    .card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .collapse-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .collapse-btn:hover { background: #e2e8f0; }
+    .collapsible-body { margin-top: 12px; }
+    .card.collapsed .collapsible-body { display: none; }
+
     .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
     .bar-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 64px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
     .bar-track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: flex; min-width: 0; }
     .bar-fill { background: #2563eb; height: 100%; }
     .bar-op { background: #2563eb; height: 100%; }
     .bar-prep { background: #f97316; height: 100%; }
+
+    .date-groups { display: flex; flex-direction: column; gap: 8px; }
+    .date-group { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; }
+    .date-group-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 0;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .date-group-toggle:hover { background: #f1f5f9; }
+    .date-group-meta { font-size: 12px; font-weight: 500; color: #475569; white-space: nowrap; }
+    .date-group-body { display: none; border-top: 1px solid #e2e8f0; }
+    .date-group.open .date-group-body { display: block; }
+    .chev { display: inline-block; transition: transform 0.15s ease; font-size: 12px; }
+    .date-group.open .chev { transform: rotate(90deg); }
+
     .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    tbody tr:last-child td { border-bottom: none; }
+
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: stretch; }
     .toolbar > * { flex: 1 1 160px; min-width: 0; }
     input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 100%; min-width: 0; }
@@ -48,28 +92,12 @@
       background: #fff;
       min-width: 0;
     }
-    .field-label {
-      font-size: 11px;
-      line-height: 1.1;
-      color: #64748b;
-      font-weight: 500;
-      white-space: nowrap;
-    }
+    .field-label { font-size: 11px; line-height: 1.1; color: #64748b; font-weight: 500; white-space: nowrap; }
     .field-box input[type="date"] {
-      border: none;
-      padding: 0;
-      margin: 0;
-      width: 100%;
-      min-height: 22px;
-      font-size: 13px;
-      color: #0f172a;
-      background: transparent;
+      border: none; padding: 0; margin: 0; width: 100%; min-height: 22px;
+      font-size: 13px; color: #0f172a; background: transparent;
     }
-    .field-hint {
-      font-size: 10px;
-      line-height: 1.1;
-      color: #94a3b8;
-    }
+    .field-hint { font-size: 10px; line-height: 1.1; color: #94a3b8; }
 
     .roster-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 0.8fr) minmax(150px, 1.2fr); gap: 8px; margin: 8px 0; align-items: center; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
     .roster-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
@@ -124,13 +152,28 @@
   </div>
 
   <div class="row charts">
-    <div class="card">
-      <h3>Attendance Leaderboard (All Doctors)</h3>
-      <div id="leaderboard"></div>
+    <div class="card" id="leaderboardCard">
+      <div class="card-header">
+        <h3>Attendance Leaderboard (All Doctors)</h3>
+        <div class="card-actions">
+          <button type="button" class="collapse-btn" id="leaderboardToggle" onclick="toggleCard('leaderboardCard', 'leaderboardToggle')">Collapse</button>
+        </div>
+      </div>
+      <div class="collapsible-body">
+        <div id="leaderboard"></div>
+      </div>
     </div>
-    <div class="card">
-      <h3>Operated (Blue) vs Prepared (Orange)</h3>
-      <div id="rolesChart"></div>
+
+    <div class="card" id="rolesCard">
+      <div class="card-header">
+        <h3>Operated (Blue) vs Prepared (Orange)</h3>
+        <div class="card-actions">
+          <button type="button" class="collapse-btn" id="rolesToggle" onclick="toggleCard('rolesCard', 'rolesToggle')">Collapse</button>
+        </div>
+      </div>
+      <div class="collapsible-body">
+        <div id="rolesChart"></div>
+      </div>
     </div>
   </div>
 
@@ -149,13 +192,16 @@
     <div id="rosterForm"></div>
   </div>
 
-  <div class="card">
-    <h3>Case Log</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Date</th><th>Procedure</th><th>Doctor</th><th>Status</th><th>Role</th></tr></thead>
-        <tbody id="logBody"></tbody>
-      </table>
+  <div class="card" id="caseLogCard">
+    <div class="card-header">
+      <h3>Case Log</h3>
+      <div class="card-actions">
+        <button type="button" class="collapse-btn" onclick="setAllDateGroups(true)">Expand all dates</button>
+        <button type="button" class="collapse-btn" onclick="setAllDateGroups(false)">Collapse all dates</button>
+      </div>
+    </div>
+    <div class="collapsible-body">
+      <div id="caseLogGroups" class="date-groups"></div>
     </div>
   </div>
 
@@ -166,6 +212,16 @@
     apiTokenEl.value = localStorage.getItem('omfs_api_token') || '';
 
     let rosterDoctors = [];
+    let latestLogRows = [];
+    const expandedDates = new Set();
+    let initializedDateGroups = false;
+
+    function toggleCard(cardId, btnId) {
+      const card = document.getElementById(cardId);
+      const btn = document.getElementById(btnId);
+      const isCollapsed = card.classList.toggle('collapsed');
+      btn.textContent = isCollapsed ? 'Expand' : 'Collapse';
+    }
 
     function saveConfigAndLoad() {
       localStorage.setItem('omfs_api_url', apiUrlEl.value.trim());
@@ -211,6 +267,97 @@
       `).join('');
     }
 
+    function groupRowsByDate(rows) {
+      const map = new Map();
+      for (const r of rows) {
+        const key = r.date || 'Unspecified Date';
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(r);
+      }
+      return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+    }
+
+    function renderCaseLogGroups(rows) {
+      const container = document.getElementById('caseLogGroups');
+      const grouped = groupRowsByDate(rows);
+
+      if (!grouped.length) {
+        container.innerHTML = '<div style="color:#64748b;font-size:13px;">No matching cases found.</div>';
+        return;
+      }
+
+      if (!initializedDateGroups) {
+        expandedDates.add(grouped[0][0]);
+        initializedDateGroups = true;
+      }
+
+      container.innerHTML = grouped.map(([date, dateRows]) => {
+        const isOpen = expandedDates.has(date);
+        const proceduresCount = new Set(dateRows.map((x) => x.procedure).filter(Boolean)).size;
+        return `
+          <div class="date-group ${isOpen ? 'open' : ''}" data-date="${escapeAttr(date)}">
+            <button type="button" class="date-group-toggle" onclick="toggleDateGroup('${escapeJs(date)}')">
+              <span><span class="chev">▶</span> ${escapeHtml(date)}</span>
+              <span class="date-group-meta">${proceduresCount} proc · ${dateRows.length} rows</span>
+            </button>
+            <div class="date-group-body">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>Procedure</th><th>Doctor</th><th>Status</th><th>Role</th></tr></thead>
+                  <tbody>
+                    ${dateRows.map((r) => `
+                      <tr>
+                        <td>${escapeHtml(r.date || '')}</td>
+                        <td>${escapeHtml(r.procedure || '')}</td>
+                        <td>${escapeHtml(r.doctor || '')}</td>
+                        <td>${escapeHtml(r.status || '')}</td>
+                        <td>${escapeHtml(r.role || '')}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleDateGroup(date) {
+      if (expandedDates.has(date)) {
+        expandedDates.delete(date);
+      } else {
+        expandedDates.add(date);
+      }
+      renderCaseLogGroups(latestLogRows);
+    }
+
+    function setAllDateGroups(expand) {
+      const grouped = groupRowsByDate(latestLogRows);
+      expandedDates.clear();
+      if (expand) {
+        for (const [date] of grouped) expandedDates.add(date);
+      }
+      initializedDateGroups = true;
+      renderCaseLogGroups(latestLogRows);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
     async function loadDashboard() {
       if (!apiUrlEl.value.trim()) return;
       const url = buildUrl('dashboard', {
@@ -233,7 +380,7 @@
 
       document.getElementById('leaderboard').innerHTML = (data.leaderboard || []).map((d) => `
         <div class="bar-row">
-          <span>${d.doctor}</span>
+          <span>${escapeHtml(d.doctor)}</span>
           <div class="bar-track"><div class="bar-fill" style="width:${d.weightedAttendancePct}%"></div></div>
           <span>${d.weightedAttendancePct}%</span>
         </div>
@@ -242,7 +389,7 @@
       const maxRole = Math.max(1, ...(data.leaderboard || []).map((d) => d.operated + d.prepared));
       document.getElementById('rolesChart').innerHTML = (data.leaderboard || []).map((d) => `
         <div class="bar-row">
-          <span>${d.doctor}</span>
+          <span>${escapeHtml(d.doctor)}</span>
           <div class="bar-track">
             <div class="bar-op" style="width:${(d.operated / maxRole) * 100}%"></div>
             <div class="bar-prep" style="width:${(d.prepared / maxRole) * 100}%"></div>
@@ -251,16 +398,15 @@
         </div>
       `).join('');
 
-      document.getElementById('logBody').innerHTML = (data.rows || []).slice(0, 100).map((r) => `
-        <tr><td>${r.date}</td><td>${r.procedure}</td><td>${r.doctor}</td><td>${r.status}</td><td>${r.role}</td></tr>
-      `).join('');
+      latestLogRows = (data.rows || []).slice(0, 300);
+      renderCaseLogGroups(latestLogRows);
     }
 
     function fillSelect(id, items, current) {
       const el = document.getElementById(id);
       const firstLabel = id === 'doctorFilter' ? 'All Doctors' : 'All Procedures';
       el.innerHTML = `<option value="">${firstLabel}</option>` +
-        (items || []).map((x) => `<option value="${x}" ${x === current ? 'selected' : ''}>${x}</option>`).join('');
+        (items || []).map((x) => `<option value="${escapeAttr(x)}" ${x === current ? 'selected' : ''}>${escapeHtml(x)}</option>`).join('');
     }
 
     async function submitCase() {
