@@ -92,6 +92,8 @@
     .toolbar > * { flex: 1 1 160px; min-width: 0; }
     input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 100%; min-width: 0; }
     button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; }
+    .secondary-btn { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+    .secondary-btn:hover { background: #cbd5e1; }
 
     .procedure-picker {
       display: flex;
@@ -287,6 +289,8 @@
       <span class="field-label">End date (to)</span>
       <input id="endDate" type="date" onchange="loadDashboard()" />
     </label>
+
+    <button type="button" class="secondary-btn" onclick="resetDateRange()">Reset Dates</button>
   </div>
 
   <!-- KPI Cards -->
@@ -364,6 +368,12 @@
     const expandedDates = new Set();
     let initializedDateGroups = false;
     let successTimer = null;
+
+    function resetDateRange() {
+      document.getElementById('startDate').value = '';
+      document.getElementById('endDate').value = '';
+      loadDashboard();
+    }
 
     function showSuccessPopup(submissionId = '') {
       const modal = document.getElementById('successModal');
