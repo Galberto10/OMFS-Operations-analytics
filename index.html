@@ -239,12 +239,12 @@
     <button onclick="saveConfigAndLoad()">Connect & Refresh</button>
   </div>
 
-  <!-- Row 2: Log New Surgery (Collapsible) -->
-  <div class="card" id="logSurgeryCard" style="margin-bottom: 16px;">
+  <!-- Row 2: Log New Surgery (Collapsible, collapsed by default) -->
+  <div class="card collapsed" id="logSurgeryCard" style="margin-bottom: 16px;">
     <div class="card-header">
       <h3>Log New Surgery</h3>
       <div class="card-actions">
-        <button type="button" class="collapse-btn" id="logSurgeryToggle" onclick="toggleCard('logSurgeryCard', 'logSurgeryToggle')">Collapse</button>
+        <button type="button" class="collapse-btn" id="logSurgeryToggle" onclick="toggleCard('logSurgeryCard', 'logSurgeryToggle')">Expand</button>
       </div>
     </div>
     <div class="collapsible-body">
@@ -301,13 +301,13 @@
     <div class="card kpi-prepared"><div>Prepared Cases</div><div class="kpi-val" id="kpiPrepared">-</div></div>
   </div>
 
-  <!-- Charts -->
+  <!-- Charts (collapsed by default) -->
   <div class="row charts">
-    <div class="card" id="leaderboardCard">
+    <div class="card collapsed" id="leaderboardCard">
       <div class="card-header">
         <h3>Attendance Leaderboard (All Doctors)</h3>
         <div class="card-actions">
-          <button type="button" class="collapse-btn" id="leaderboardToggle" onclick="toggleCharts()">Collapse</button>
+          <button type="button" class="collapse-btn" id="leaderboardToggle" onclick="toggleCharts()">Expand</button>
         </div>
       </div>
       <div class="collapsible-body">
@@ -315,11 +315,11 @@
       </div>
     </div>
 
-    <div class="card" id="rolesCard">
+    <div class="card collapsed" id="rolesCard">
       <div class="card-header">
         <h3>Operated (Blue) vs Prepared (Orange)</h3>
         <div class="card-actions">
-          <button type="button" class="collapse-btn" id="rolesToggle" onclick="toggleCharts()">Collapse</button>
+          <button type="button" class="collapse-btn" id="rolesToggle" onclick="toggleCharts()">Expand</button>
         </div>
       </div>
       <div class="collapsible-body">
@@ -366,7 +366,6 @@
     let knownProcedures = [];
     let latestLogRows = [];
     const expandedDates = new Set();
-    let initializedDateGroups = false;
     let successTimer = null;
 
     function resetDateRange() {
@@ -551,11 +550,6 @@
         return;
       }
 
-      if (!initializedDateGroups) {
-        expandedDates.add(grouped[0][0]);
-        initializedDateGroups = true;
-      }
-
       container.innerHTML = grouped.map(([date, dateRows]) => {
         const isOpen = expandedDates.has(date);
         const proceduresCount = new Set(dateRows.map((x) => x.procedure).filter(Boolean)).size;
@@ -603,7 +597,6 @@
       if (expand) {
         for (const [date] of grouped) expandedDates.add(date);
       }
-      initializedDateGroups = true;
       renderCaseLogGroups(latestLogRows);
     }
 
