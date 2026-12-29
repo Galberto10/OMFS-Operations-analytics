@@ -92,8 +92,22 @@
     .toolbar > * { flex: 1 1 160px; min-width: 0; }
     input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 100%; min-width: 0; }
     button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     .secondary-btn { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
-    .secondary-btn:hover { background: #cbd5e1; }
+    .secondary-btn:hover:not(:disabled) { background: #cbd5e1; }
+
+    .roster-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin: 0 0 10px;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+    .roster-tools > input { flex: 1 1 200px; min-width: 0; }
 
     .procedure-picker {
       display: flex;
@@ -123,6 +137,7 @@
     }
 
     .roster-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 0.8fr) minmax(150px, 1.2fr); gap: 8px; margin: 8px 0; align-items: center; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
+    .roster-row.hidden-row { display: none; }
     .roster-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
     .roster-row select { width: 100%; min-width: 0; }
 
@@ -220,7 +235,7 @@
       .kpi-val { font-size: 24px; }
       .bar-row { grid-template-columns: minmax(0, 1fr) auto; }
       .bar-row .bar-track { grid-column: 1 / -1; order: 3; }
-      .toolbar > button { width: 100%; }
+      .toolbar > button, .roster-tools > button { width: 100%; }
       .roster-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .roster-name { grid-column: 1 / -1; }
     }
@@ -268,9 +283,17 @@
           <datalist id="procedureList"></datalist>
         </div>
 
-        <button onclick="submitCase()">Submit Case</button>
+        <button type="button" class="secondary-btn" onclick="copyLastProcedure()">Copy Last Procedure</button>
+        <button id="submitCaseBtn" type="button" onclick="submitCase()">Submit Case</button>
         <span id="submitStatus"></span>
       </div>
+
+      <div class="roster-tools">
+        <input id="rosterSearch" type="search" placeholder="Filter doctors..." oninput="filterRosterRows()" />
+        <button type="button" class="secondary-btn" onclick="markAllRosterAttended()">Mark All Attended</button>
+        <button type="button" class="secondary-btn" onclick="clearAllRosterRoles()">Clear All Roles</button>
+      </div>
+
       <div id="rosterForm"></div>
     </div>
   </div>
@@ -359,14 +382,29 @@
   <script>
     const apiUrlEl = document.getElementById('apiUrl');
     const apiTokenEl = document.getElementById('apiToken');
+    const newDateEl = document.getElementById('newDate');
     apiUrlEl.value = localStorage.getItem('omfs_api_url') || '';
     apiTokenEl.value = localStorage.getItem('omfs_api_token') || '';
 
     let rosterDoctors = [];
     let knownProcedures = [];
     let latestLogRows = [];
+    let lastProcedure = localStorage.getItem('omfs_last_procedure') || '';
+    let isSubmittingCase = false;
     const expandedDates = new Set();
     let successTimer = null;
+
+    function getTodayLocalIso() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    if (!newDateEl.value) {
+      newDateEl.value = getTodayLocalIso();
+    }
 
     function resetDateRange() {
       document.getElementById('startDate').value = '';
@@ -458,7 +496,7 @@
     function renderRosterForm() {
       const el = document.getElementById('rosterForm');
       el.innerHTML = rosterDoctors.map((doc) => `
-        <div class="roster-row">
+        <div class="roster-row" data-doc-name="${escapeAttr(doc.toLowerCase())}">
           <span class="roster-name">${escapeHtml(doc)}</span>
           <select data-doc="${escapeAttr(doc)}" data-field="status">
             <option value="Attended">Attended</option>
@@ -473,6 +511,41 @@
           </select>
         </div>
       `).join('');
+      filterRosterRows();
+    }
+
+    function filterRosterRows() {
+      const q = (document.getElementById('rosterSearch').value || '').trim().toLowerCase();
+      document.querySelectorAll('#rosterForm .roster-row').forEach((row) => {
+        const name = row.getAttribute('data-doc-name') || '';
+        row.classList.toggle('hidden-row', Boolean(q) && !name.includes(q));
+      });
+    }
+
+    function markAllRosterAttended() {
+      document.querySelectorAll('#rosterForm select[data-field="status"]').forEach((sel) => {
+        sel.value = 'Attended';
+      });
+    }
+
+    function clearAllRosterRoles() {
+      document.querySelectorAll('#rosterForm select[data-field="role"]').forEach((sel) => {
+        sel.value = '';
+      });
+    }
+
+    function copyLastProcedure() {
+      const statusEl = document.getElementById('submitStatus');
+      const fallback = latestLogRows.find((r) => r && r.procedure)?.procedure || '';
+      const proc = lastProcedure || fallback;
+      if (!proc) {
+        statusEl.textContent = 'No previous procedure to copy.';
+        return;
+      }
+      const inputEl = document.getElementById('newProcedure');
+      inputEl.value = proc;
+      onNewProcedureInput();
+      statusEl.textContent = 'Copied last procedure.';
     }
 
     function syncProcedureOptions(procedures) {
@@ -659,6 +732,9 @@
       `).join('');
 
       latestLogRows = (data.rows || []).slice(0, 300);
+      if (!lastProcedure && latestLogRows.length) {
+        lastProcedure = latestLogRows[0].procedure || '';
+      }
       renderCaseLogGroups(latestLogRows);
     }
 
@@ -670,7 +746,10 @@
     }
 
     async function submitCase() {
+      if (isSubmittingCase) return;
+
       const statusEl = document.getElementById('submitStatus');
+      const submitBtn = document.getElementById('submitCaseBtn');
       const presetVal = document.getElementById('procedurePreset').value;
       const typedVal = document.getElementById('newProcedure').value.trim();
       const procedure = typedVal || (presetVal && presetVal !== '__NEW__' ? presetVal : '');
@@ -689,23 +768,35 @@
       const payload = {
         action: 'create_submission',
         token: apiTokenEl.value.trim(),
-        date: document.getElementById('newDate').value,
+        date: newDateEl.value,
         procedure,
         entries,
       };
 
+      isSubmittingCase = true;
+      submitBtn.disabled = true;
       statusEl.textContent = 'Saving...';
-      const res = await fetch(apiUrlEl.value.trim(), {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      statusEl.textContent = data.ok ? `Saved (${data.submissionId})` : `Error: ${data.error}`;
-      if (data.ok) {
-        document.getElementById('newProcedure').value = '';
-        document.getElementById('procedurePreset').value = '';
-        showSuccessPopup(data.submissionId || '');
-        loadDashboard();
+
+      try {
+        const res = await fetch(apiUrlEl.value.trim(), {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        statusEl.textContent = data.ok ? `Saved (${data.submissionId})` : `Error: ${data.error}`;
+        if (data.ok) {
+          lastProcedure = procedure;
+          localStorage.setItem('omfs_last_procedure', procedure);
+          document.getElementById('newProcedure').value = '';
+          document.getElementById('procedurePreset').value = '';
+          showSuccessPopup(data.submissionId || '');
+          loadDashboard();
+        }
+      } catch (err) {
+        statusEl.textContent = `Error: ${err.message || 'Network failure'}`;
+      } finally {
+        isSubmittingCase = false;
+        submitBtn.disabled = false;
       }
     }
 
