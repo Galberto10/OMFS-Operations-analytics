@@ -39,6 +39,30 @@
     .collapsible-body { margin-top: 12px; }
     .card.collapsed .collapsible-body { display: none; }
 
+    .error-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      border-radius: 10px;
+      border: 1px solid #fca5a5;
+      background: #fef2f2;
+      color: #991b1b;
+      font-size: 13px;
+    }
+    .error-banner.show { display: flex; }
+    .error-dismiss {
+      padding: 4px 9px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 1px solid #fca5a5;
+      background: #fff;
+      color: #991b1b;
+      cursor: pointer;
+    }
+
     .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
 
     /* KPI Card Color Themes */
@@ -52,11 +76,15 @@
     .att-yellow { background: #fef9c3; border-color: #facc15; color: #713f12; }
     .att-red { background: #fee2e2; border-color: #f87171; color: #7f1d1d; }
 
-    .bar-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 64px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+    .bar-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
     .bar-track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: flex; min-width: 0; }
     .bar-fill { background: #2563eb; height: 100%; }
     .bar-op { background: #2563eb; height: 100%; }
     .bar-prep { background: #f97316; height: 100%; }
+    .bar-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .stat-pill { padding: 2px 6px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 11px; font-weight: 600; }
+    .stat-pill.op { background: #dbeafe; color: #1d4ed8; }
+    .stat-pill.prep { background: #ffedd5; color: #c2410c; }
 
     .date-groups { display: flex; flex-direction: column; gap: 8px; }
     .date-group { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; }
@@ -247,6 +275,11 @@
     <h2>Surgical Attendance & Case Analytics</h2>
   </div>
 
+  <div id="errorBanner" class="error-banner" role="alert">
+    <span id="errorBannerText"></span>
+    <button type="button" class="error-dismiss" onclick="hideErrorBanner()">Dismiss</button>
+  </div>
+
   <!-- Row 1: Connect & Refresh -->
   <div class="toolbar">
     <input id="apiUrl" placeholder="Paste Apps Script /exec URL" />
@@ -314,6 +347,7 @@
     </label>
 
     <button type="button" class="secondary-btn" onclick="resetDateRange()">Reset Dates</button>
+    <button type="button" class="secondary-btn" onclick="resetAllFilters()">Reset All Filters</button>
   </div>
 
   <!-- KPI Cards -->
@@ -330,6 +364,11 @@
       <div class="card-header">
         <h3>Attendance Leaderboard (All Doctors)</h3>
         <div class="card-actions">
+          <select id="leaderboardSort" aria-label="Sort leaderboard" onchange="renderLeaderboardCharts()">
+            <option value="attendance">Sort: Attendance %</option>
+            <option value="operated">Sort: Operated</option>
+            <option value="prepared">Sort: Prepared</option>
+          </select>
           <button type="button" class="collapse-btn" id="leaderboardToggle" onclick="toggleCharts()">Expand</button>
         </div>
       </div>
@@ -388,11 +427,22 @@
 
     let rosterDoctors = [];
     let knownProcedures = [];
+    let latestLeaderboard = [];
     let latestLogRows = [];
     let lastProcedure = localStorage.getItem('omfs_last_procedure') || '';
     let isSubmittingCase = false;
     const expandedDates = new Set();
     let successTimer = null;
+
+    function showErrorBanner(message) {
+      const banner = document.getElementById('errorBanner');
+      document.getElementById('errorBannerText').textContent = message;
+      banner.classList.add('show');
+    }
+
+    function hideErrorBanner() {
+      document.getElementById('errorBanner').classList.remove('show');
+    }
 
     function getTodayLocalIso() {
       const now = new Date();
@@ -412,12 +462,19 @@
       loadDashboard();
     }
 
+    function resetAllFilters() {
+      document.getElementById('doctorFilter').value = '';
+      document.getElementById('procedureFilter').value = '';
+      document.getElementById('startDate').value = '';
+      document.getElementById('endDate').value = '';
+      loadDashboard();
+    }
+
     function showSuccessPopup(submissionId = '') {
       const modal = document.getElementById('successModal');
       const subEl = document.getElementById('successModalSub');
       subEl.textContent = submissionId ? `ID: ${submissionId}` : '';
 
-      // Restart SVG stroke animation reliably
       modal.classList.remove('show');
       void modal.offsetWidth;
       modal.classList.add('show');
@@ -472,6 +529,7 @@
     function saveConfigAndLoad() {
       localStorage.setItem('omfs_api_url', apiUrlEl.value.trim());
       localStorage.setItem('omfs_api_token', apiTokenEl.value.trim());
+      hideErrorBanner();
       loadRoster();
       loadDashboard();
     }
@@ -486,11 +544,18 @@
 
     async function loadRoster() {
       if (!apiUrlEl.value.trim()) return;
-      const res = await fetch(buildUrl('roster'));
-      const data = await res.json();
-      if (!data.ok) return;
-      rosterDoctors = data.doctors || [];
-      renderRosterForm();
+      try {
+        const res = await fetch(buildUrl('roster'));
+        const data = await res.json();
+        if (!data.ok) {
+          showErrorBanner(`Roster error: ${data.error || 'Unable to load roster.'}`);
+          return;
+        }
+        rosterDoctors = data.doctors || [];
+        renderRosterForm();
+      } catch (err) {
+        showErrorBanner(`Roster request failed: ${err.message || 'Network error'}`);
+      }
     }
 
     function renderRosterForm() {
@@ -689,6 +754,46 @@
       return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
+    function renderLeaderboardCharts() {
+      const sortBy = document.getElementById('leaderboardSort').value;
+      const rows = (latestLeaderboard || []).slice().sort((a, b) => {
+        if (sortBy === 'operated') return (b.operated - a.operated) || (b.weightedAttendancePct - a.weightedAttendancePct);
+        if (sortBy === 'prepared') return (b.prepared - a.prepared) || (b.weightedAttendancePct - a.weightedAttendancePct);
+        return (b.weightedAttendancePct - a.weightedAttendancePct) || (b.operated - a.operated);
+      });
+
+      document.getElementById('leaderboard').innerHTML = rows.map((d) => {
+        const eligibleText = `${d.attended}/${d.eligible}`;
+        return `
+          <div class="bar-row">
+            <span>${escapeHtml(d.doctor)}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${d.weightedAttendancePct}%"></div></div>
+            <div class="bar-meta">
+              <span>${d.weightedAttendancePct}%</span>
+              <span class="stat-pill">${eligibleText}</span>
+              <span class="stat-pill op">Op ${d.operated}</span>
+              <span class="stat-pill prep">Prep ${d.prepared}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const maxRole = Math.max(1, ...rows.map((d) => d.operated + d.prepared));
+      document.getElementById('rolesChart').innerHTML = rows.map((d) => `
+        <div class="bar-row">
+          <span>${escapeHtml(d.doctor)}</span>
+          <div class="bar-track">
+            <div class="bar-op" style="width:${(d.operated / maxRole) * 100}%"></div>
+            <div class="bar-prep" style="width:${(d.prepared / maxRole) * 100}%"></div>
+          </div>
+          <div class="bar-meta">
+            <span class="stat-pill op">Op ${d.operated}</span>
+            <span class="stat-pill prep">Prep ${d.prepared}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
     async function loadDashboard() {
       if (!apiUrlEl.value.trim()) return;
       const url = buildUrl('dashboard', {
@@ -697,45 +802,37 @@
         startDate: document.getElementById('startDate').value,
         endDate: document.getElementById('endDate').value,
       });
-      const res = await fetch(url);
-      const data = await res.json();
-      if (!data.ok) return;
 
-      document.getElementById('kpiSurgeries').textContent = data.summary.totalSurgeries;
-      document.getElementById('kpiAttendance').textContent = `${data.summary.weightedAttendancePct}%`;
-      updateAttendanceCardColor(data.summary.weightedAttendancePct);
-      document.getElementById('kpiOperated').textContent = data.summary.operatedCases;
-      document.getElementById('kpiPrepared').textContent = data.summary.preparedCases;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.ok) {
+          showErrorBanner(`Dashboard error: ${data.error || 'Unable to load dashboard.'}`);
+          return;
+        }
+        hideErrorBanner();
 
-      fillSelect('doctorFilter', data.doctors, document.getElementById('doctorFilter').value);
-      fillSelect('procedureFilter', data.procedures, document.getElementById('procedureFilter').value);
-      syncProcedureOptions(data.procedures || []);
+        document.getElementById('kpiSurgeries').textContent = data.summary.totalSurgeries;
+        document.getElementById('kpiAttendance').textContent = `${data.summary.weightedAttendancePct}%`;
+        updateAttendanceCardColor(data.summary.weightedAttendancePct);
+        document.getElementById('kpiOperated').textContent = data.summary.operatedCases;
+        document.getElementById('kpiPrepared').textContent = data.summary.preparedCases;
 
-      document.getElementById('leaderboard').innerHTML = (data.leaderboard || []).map((d) => `
-        <div class="bar-row">
-          <span>${escapeHtml(d.doctor)}</span>
-          <div class="bar-track"><div class="bar-fill" style="width:${d.weightedAttendancePct}%"></div></div>
-          <span>${d.weightedAttendancePct}%</span>
-        </div>
-      `).join('');
+        fillSelect('doctorFilter', data.doctors, document.getElementById('doctorFilter').value);
+        fillSelect('procedureFilter', data.procedures, document.getElementById('procedureFilter').value);
+        syncProcedureOptions(data.procedures || []);
 
-      const maxRole = Math.max(1, ...(data.leaderboard || []).map((d) => d.operated + d.prepared));
-      document.getElementById('rolesChart').innerHTML = (data.leaderboard || []).map((d) => `
-        <div class="bar-row">
-          <span>${escapeHtml(d.doctor)}</span>
-          <div class="bar-track">
-            <div class="bar-op" style="width:${(d.operated / maxRole) * 100}%"></div>
-            <div class="bar-prep" style="width:${(d.prepared / maxRole) * 100}%"></div>
-          </div>
-          <span>${d.operated} / ${d.prepared}</span>
-        </div>
-      `).join('');
+        latestLeaderboard = data.leaderboard || [];
+        renderLeaderboardCharts();
 
-      latestLogRows = (data.rows || []).slice(0, 300);
-      if (!lastProcedure && latestLogRows.length) {
-        lastProcedure = latestLogRows[0].procedure || '';
+        latestLogRows = (data.rows || []).slice(0, 300);
+        if (!lastProcedure && latestLogRows.length) {
+          lastProcedure = latestLogRows[0].procedure || '';
+        }
+        renderCaseLogGroups(latestLogRows);
+      } catch (err) {
+        showErrorBanner(`Dashboard request failed: ${err.message || 'Network error'}`);
       }
-      renderCaseLogGroups(latestLogRows);
     }
 
     function fillSelect(id, items, current) {
@@ -785,15 +882,19 @@
         const data = await res.json();
         statusEl.textContent = data.ok ? `Saved (${data.submissionId})` : `Error: ${data.error}`;
         if (data.ok) {
+          hideErrorBanner();
           lastProcedure = procedure;
           localStorage.setItem('omfs_last_procedure', procedure);
           document.getElementById('newProcedure').value = '';
           document.getElementById('procedurePreset').value = '';
           showSuccessPopup(data.submissionId || '');
           loadDashboard();
+        } else {
+          showErrorBanner(`Submit failed: ${data.error || 'Unknown error'}`);
         }
       } catch (err) {
         statusEl.textContent = `Error: ${err.message || 'Network failure'}`;
+        showErrorBanner(`Submit failed: ${err.message || 'Network failure'}`);
       } finally {
         isSubmittingCase = false;
         submitBtn.disabled = false;
