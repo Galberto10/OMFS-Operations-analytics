@@ -307,7 +307,7 @@
       <div class="card-header">
         <h3>Attendance Leaderboard (All Doctors)</h3>
         <div class="card-actions">
-          <button type="button" class="collapse-btn" id="leaderboardToggle" onclick="toggleCard('leaderboardCard', 'leaderboardToggle')">Collapse</button>
+          <button type="button" class="collapse-btn" id="leaderboardToggle" onclick="toggleCharts()">Collapse</button>
         </div>
       </div>
       <div class="collapsible-body">
@@ -319,7 +319,7 @@
       <div class="card-header">
         <h3>Operated (Blue) vs Prepared (Orange)</h3>
         <div class="card-actions">
-          <button type="button" class="collapse-btn" id="rolesToggle" onclick="toggleCard('rolesCard', 'rolesToggle')">Collapse</button>
+          <button type="button" class="collapse-btn" id="rolesToggle" onclick="toggleCharts()">Collapse</button>
         </div>
       </div>
       <div class="collapsible-body">
@@ -401,6 +401,19 @@
       const btn = document.getElementById(btnId);
       const isCollapsed = card.classList.toggle('collapsed');
       btn.textContent = isCollapsed ? 'Expand' : 'Collapse';
+    }
+
+    function toggleCharts() {
+      const leaderboardCard = document.getElementById('leaderboardCard');
+      const rolesCard = document.getElementById('rolesCard');
+      const shouldCollapse = !leaderboardCard.classList.contains('collapsed') || !rolesCard.classList.contains('collapsed');
+
+      leaderboardCard.classList.toggle('collapsed', shouldCollapse);
+      rolesCard.classList.toggle('collapsed', shouldCollapse);
+
+      const label = shouldCollapse ? 'Expand' : 'Collapse';
+      document.getElementById('leaderboardToggle').textContent = label;
+      document.getElementById('rolesToggle').textContent = label;
     }
 
     function updateAttendanceCardColor(pct) {
