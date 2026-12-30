@@ -38,7 +38,7 @@
     .page-logo-wrap.is-fallback .page-logo-fallback { display: block; }
     .page-header h2 { margin: 0; font-size: 24px; line-height: 1.2; }
     .row { display: grid; gap: 12px; margin-bottom: 16px; }
-    .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; min-width: 0; overflow: hidden; }
     .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -85,7 +85,6 @@
 
     /* KPI Card Color Themes */
     .kpi-surgeries { background: #dcfce7; border-color: #86efac; color: #14532d; }
-    .kpi-rows { background: #e0f2fe; border-color: #7dd3fc; color: #0c4a6e; }
     .kpi-operated { background: #f3e8ff; border-color: #d8b4fe; color: #581c87; }
     .kpi-prepared { background: #ffedd5; border-color: #fb923c; color: #9a3412; }
     .kpi-prepared .kpi-val { color: #ea580c; }
@@ -207,6 +206,7 @@
 
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: stretch; }
     .toolbar > * { flex: 1 1 160px; min-width: 0; }
+    .toolbar > #apiUrl { flex: 2.4 1 320px; }
     input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 100%; min-width: 0; }
     button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; }
     button:disabled { opacity: 0.65; cursor: not-allowed; }
@@ -406,15 +406,12 @@
         </label>
         <label class="field-box" style="flex: 0 0 155px;">
           <span class="field-label">Cooldown (same proc)</span>
-          <input id="ruleCooldownCases" type="number" min="0" max="20" value="8" oninput="renderEligibilitySection()" />
+          <input id="ruleCooldownCases" type="number" min="0" max="20" value="2" oninput="renderEligibilitySection()" />
         </label>
         <label class="field-box" style="flex: 0 0 140px;">
           <span class="field-label">Min attendance %</span>
           <input id="ruleMinAtt" type="number" min="0" max="100" value="0" oninput="renderEligibilitySection()" />
         </label>
-        <button type="button" class="submit-btn-blue" onclick="applyEligibleToRoster()">
-          Apply to Roster
-        </button>
       </div>
 
       <div class="elig-grid">
@@ -505,7 +502,6 @@
   <!-- KPI Cards -->
   <div class="row kpis">
     <div class="card kpi-surgeries"><div>Total Surgeries</div><div class="kpi-val" id="kpiSurgeries">-</div></div>
-    <div class="card kpi-rows"><div>Rows Loaded</div><div class="kpi-val" id="kpiRows">-</div></div>
     <div class="card" id="kpiAttendanceCard"><div>Weighted Attendance %</div><div class="kpi-val" id="kpiAttendance">-</div></div>
     <div class="card kpi-operated"><div>Residents Operated</div><div class="kpi-val" id="kpiOperated">-</div></div>
     <div class="card kpi-prepared"><div>Prepared Cases</div><div class="kpi-val" id="kpiPrepared">-</div></div>
@@ -556,8 +552,9 @@
     <div class="collapsible-body">
       <div class="log-controls">
         <input id="caseLogSearch" type="search" placeholder="Search case #, MRN, doctor, procedure, status, or role..." oninput="resetLogLimitAndRender()" />
-        <label class="check-pill"><input id="showCaseCol" type="checkbox" checked onchange="syncLogCols()" /> Case_#</label>
-        <label class="check-pill"><input id="showFileCol" type="checkbox" checked onchange="syncLogCols()" /> Patient_File_No</label>
+        <label class="check-pill"><input id="showCaseCol" type="checkbox" checked onchange="syncLogCols()" /> Case #</label>
+        <label class="check-pill"><input id="showFileCol" type="checkbox" checked onchange="syncLogCols()" /> Patient File No</label>
+        <label class="check-pill"><input id="filterOperatedOnly" type="checkbox" onchange="resetLogLimitAndRender()" /> Operated</label>
       </div>
       <div id="caseLogGroups" class="date-groups"></div>
       <div class="log-footer">
@@ -670,7 +667,7 @@
           .slice()
           .sort((a, b) => parseAnyDateToIso(b.date).localeCompare(parseAnyDateToIso(a.date)));
 
-        const latestStatus = String(docRows[0]?.status || '').trim().toLowerCase();
+        const latestStatus = String(docRows[0]?.status ?? docRows[0]?.Status ?? '').trim().toLowerCase();
         const stat = statsByDoc.get(doc) || { weightedAttendancePct: 0, operated: 0, prepared: 0 };
 
         const reasons = [];
@@ -690,16 +687,24 @@
         }
 
         if (targetProc && cooldownCases > 0) {
-          const sameProcRows = docRows.filter((r) => String(r.procedure || '').trim().toLowerCase() === targetProc);
-          const caseIds = [];
-          let recentSameProcOpCount = 0;
+          const sameProcRows = docRows.filter(
+            (r) => String(r.procedure || '').trim().toLowerCase() === targetProc
+          );
+          const recentCaseIds = [];
+          const operatedCaseIds = new Set();
+
           for (const r of sameProcRows) {
             const key = r.caseNo || r.submissionId || `${r.date}|${r.procedure}`;
-            if (!caseIds.includes(key)) caseIds.push(key);
-            if (caseIds.length > cooldownCases) break;
-            if (/operat/i.test(r.role || '')) recentSameProcOpCount += 1;
+            if (!recentCaseIds.includes(key)) {
+              if (recentCaseIds.length >= cooldownCases) break;
+              recentCaseIds.push(key);
+            }
+            if (/operat/i.test(r.role ?? r.Role ?? '')) {
+              operatedCaseIds.add(key);
+            }
           }
-          if (recentSameProcOpCount > 0) {
+
+          if (operatedCaseIds.size > 0) {
             isEligible = false;
             reasons.push(`Operated in last ${cooldownCases} case(s)`);
           }
@@ -738,7 +743,7 @@
                 <div><strong>${escapeHtml(d.doctor)}</strong></div>
                 <div class="elig-reasons">Att ${d.att}% · Op ${d.op}</div>
               </div>
-              <span class="elig-tag ok">Eligible</span>
+              <span class="elig-tag ok" style="background:#dcfce7;color:#166534;border-color:#86efac;">Eligible</span>
             </div>
           `).join('')
         : '<div class="elig-reasons">No residents meet the current rules.</div>';
@@ -750,30 +755,10 @@
                 <div><strong>${escapeHtml(d.doctor)}</strong></div>
                 <div class="elig-reasons">${escapeHtml(d.reasons.join(' · '))}</div>
               </div>
-              <span class="elig-tag no">Excluded</span>
+              <span class="elig-tag no" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5;">Excluded</span>
             </div>
           `).join('')
         : '<div class="elig-reasons">Everyone is eligible.</div>';
-    }
-
-    function applyEligibleToRoster() {
-      const input = document.getElementById('eligibilityProcedureInput');
-      const proc = (input?.value || '').trim();
-      if (proc) {
-        const newProcEl = document.getElementById('newProcedure');
-        newProcEl.value = proc;
-        onNewProcedureInput();
-      }
-
-      const { eligible } = evaluateEligibilityForProcedure(proc);
-      const eligibleNames = new Set(eligible.map((x) => x.doctor));
-
-      document.querySelectorAll('#rosterForm select[data-field="status"]').forEach((sel) => {
-        const doc = sel.getAttribute('data-doc');
-        sel.value = eligibleNames.has(doc) ? 'Attended' : 'Excused';
-      });
-      saveDraft();
-      document.getElementById('submitStatus').textContent = `Applied ${eligible.length} eligible residents.`;
     }
 
     function setSubmitButtonLoading(loading, labelText) {
@@ -886,6 +871,7 @@
       document.getElementById('startDate').value = '';
       document.getElementById('endDate').value = '';
       document.getElementById('caseLogSearch').value = '';
+      document.getElementById('filterOperatedOnly').checked = false;
       logLimit = LOG_PAGE_SIZE;
       loadDashboard();
     }
@@ -1117,16 +1103,19 @@
 
     function getFilteredLogRows() {
       const q = (document.getElementById('caseLogSearch').value || '').trim().toLowerCase();
-      if (!q) return allLogRows;
+      const operatedOnly = Boolean(document.getElementById('filterOperatedOnly')?.checked);
       return allLogRows.filter((r) => {
-        const hay = `${r.caseNo || ''} ${r.patientFileNo || ''} ${r.date || ''} ${r.procedure || ''} ${r.doctor || ''} ${r.status || ''} ${r.role || ''}`.toLowerCase();
+        const roleVal = String(r.role ?? r.Role ?? '');
+        if (operatedOnly && !/operat/i.test(roleVal)) return false;
+        if (!q) return true;
+        const hay = `${r.caseNo || ''} ${r.patientFileNo || ''} ${r.date || ''} ${r.procedure || ''} ${r.doctor || ''} ${r.status || ''} ${roleVal}`.toLowerCase();
         return hay.includes(q);
       });
     }
 
     function exportCaseLogCsv() {
       const rows = getFilteredLogRows();
-      const headers = ['Case_#', 'Patient_File_No', 'Date', 'Procedure', 'Doctor', 'Status', 'Role'];
+      const headers = ['Case #', 'Patient File No', 'Date', 'Procedure', 'Doctor', 'Status', 'Role'];
       const lines = [headers.join(',')];
       rows.forEach((r) => {
         const vals = [r.caseNo, r.patientFileNo, r.date, r.procedure, r.doctor, r.status, r.role]
@@ -1199,8 +1188,8 @@
                 <table>
                   <thead>
                     <tr>
-                      <th data-col="caseNo">Case_#</th>
-                      <th data-col="patientFileNo">Patient_File_No</th>
+                      <th data-col="caseNo">Case #</th>
+                      <th data-col="patientFileNo">Patient File No</th>
                       <th>Date</th>
                       <th>Procedure</th>
                       <th>Doctor</th>
@@ -1319,8 +1308,6 @@
           <div class="bar-meta">
             <span>${d.weightedAttendancePct}%</span>
             <span class="stat-pill">${d.attended}/${d.eligible}</span>
-            <span class="stat-pill op">Op ${d.operated}</span>
-            <span class="stat-pill prep">Prep ${d.prepared}</span>
           </div>
         </div>
       `).join('');
@@ -1374,7 +1361,6 @@
         : computedFiltered.summary;
 
       document.getElementById('kpiSurgeries').textContent = summary.totalSurgeries;
-      document.getElementById('kpiRows').textContent = rows.length;
       document.getElementById('kpiAttendance').textContent = `${summary.weightedAttendancePct}%`;
       updateAttendanceCardColor(summary.weightedAttendancePct);
       document.getElementById('kpiOperated').textContent = summary.operatedCases;
