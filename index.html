@@ -408,35 +408,34 @@
     }
 
     function computeDataQuality(rows) {
-      const keyCounts = new Map();
-      rows.forEach((r) => {
-        const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
-        if (k !== '::') keyCounts.set(k, (keyCounts.get(k) || 0) + 1);
-      });
-      const flagged = new Set();
-      let missingRole = 0;
-      let dupes = 0;
-      rows.forEach((r) => {
-        const role = String(r.role ?? r.Role ?? '').trim();
-        const isMissing = !role || /^no data$/i.test(role);
-        const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
-        const isDup = k !== '::' && keyCounts.get(k) > 1;
-        if (isMissing || isDup) {
-          flagged.add(getRowKey(r));
-          if (isMissing) missingRole += 1;
-          if (isDup) dupes += 1;
-        }
-      });
-      reviewKeys = flagged;
-      const banner = document.getElementById('warnBanner');
-      if (flagged.size > 0) {
-        document.getElementById('warnBannerText').textContent =
-          `Data quality check: ${missingRole} missing/No-data role(s), ${dupes} duplicate key row(s).`;
-        banner.classList.add('show');
-      } else {
-        banner.classList.remove('show');
-      }
+  const keyCounts = new Map();
+  rows.forEach((r) => {
+    const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
+    if (k !== '::') keyCounts.set(k, (keyCounts.get(k) || 0) + 1);
+  });
+
+  const flagged = new Set();
+  let dupes = 0;
+
+  rows.forEach((r) => {
+    const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
+    const isDup = k !== '::' && keyCounts.get(k) > 1;
+    if (isDup) {
+      flagged.add(getRowKey(r));
+      dupes += 1;
     }
+  });
+
+  reviewKeys = flagged;
+  const banner = document.getElementById('warnBanner');
+  if (flagged.size > 0) {
+    document.getElementById('warnBannerText').textContent =
+      `Data quality check: ${dupes} duplicate key row(s).`;
+    banner.classList.add('show');
+  } else {
+    banner.classList.remove('show');
+  }
+}
 
     function hideWarnBanner() { document.getElementById('warnBanner').classList.remove('show'); }
     function toggleReviewFilter() {
