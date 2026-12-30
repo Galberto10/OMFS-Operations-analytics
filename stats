@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dept. Surgical Analytics — Statistics &amp; Charts</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .topbar h2 { margin: 0; font-size: 23px; }
+    .nav-links { display: flex; gap: 8px; }
+    .nav-link { text-decoration: none; padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; }
+    .nav-link.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    .row { display: grid; gap: 12px; margin-bottom: 16px; }
+    .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; min-width: 0; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; margin-bottom: 10px; }
+    .card-header h3 { margin: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+
+    .bar-row { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 7px 0; font-size: 13px; }
+    .bar-track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: flex; }
+    .bar-fill { background: #2563eb; height: 100%; }
+    .bar-op { background: #2563eb; height: 100%; }
+    .bar-prep { background: #f97316; height: 100%; }
+    .bar-meta { display: flex; gap: 5px; align-items: center; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .stat-pill { padding: 2px 6px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 11px; }
+    .stat-pill.op { background: #dbeafe; color: #1d4ed8; }
+    .stat-pill.prep { background: #ffedd5; color: #c2410c; }
+    .doc-link { border: none; background: transparent; color: #0f172a; font-weight: 600; text-align: left; padding: 0; cursor: pointer; text-decoration: underline; }
+
+    .toolbar, .preset-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+    button { background: #0f172a; color: #fff; cursor: pointer; }
+    .secondary-btn { background: #e2e8f0; color: #0f172a; }
+
+    .modal-backdrop { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, 0.5); z-index: 9999; }
+    .modal-backdrop.show { display: flex; }
+    .modal-card { width: min(740px, 100%); max-height: 85vh; overflow: auto; background: #fff; border-radius: 14px; padding: 20px; border: 1px solid #e2e8f0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
+
+    @media (max-width: 900px) { .kpis, .charts { grid-template-columns: 1fr; } }
+    @media print { .topbar, .toolbar, .preset-bar, .modal-backdrop .secondary-btn, #printBtn, #exportDocCsvBtn { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h2>Statistics &amp; Charts</h2>
+    <nav class="nav-links">
+      <a class="nav-link" href="./index.html">Operations &amp; Log</a>
+      <a class="nav-link active" href="./stats.html">Statistics &amp; Charts</a>
+    </nav>
+  </div>
+
+  <div class="toolbar">
+    <select id="doctorFilter" onchange="renderAll()"><option value="">All Doctors</option></select>
+    <select id="procedureFilter" onchange="renderAll()"><option value="">All Procedures</option></select>
+    <input id="startDate" type="date" onchange="renderAll()" />
+    <input id="endDate" type="date" onchange="renderAll()" />
+    <button type="button" class="secondary-btn" onclick="resetFilters()">Reset</button>
+    <button type="button" onclick="refreshFromApi()">Sync Latest</button>
+  </div>
+
+  <div class="preset-bar">
+    <button type="button" class="secondary-btn" onclick="applyPreset('week')">This Week</button>
+    <button type="button" class="secondary-btn" onclick="applyPreset('month')">This Month</button>
+    <button type="button" class="secondary-btn" onclick="applyPreset('30d')">Last 30 Days</button>
+  </div>
+
+  <div class="row kpis">
+    <div class="card"><div>Total Surgeries</div><div class="kpi-val" id="kpiSurgeries">-</div></div>
+    <div class="card"><div>Weighted Attendance %</div><div class="kpi-val" id="kpiAttendance">-</div></div>
+    <div class="card"><div>Residents Operated</div><div class="kpi-val" id="kpiOperated">-</div></div>
+    <div class="card"><div>Prepared Cases</div><div class="kpi-val" id="kpiPrepared">-</div></div>
+  </div>
+
+  <div class="row charts">
+    <div class="card">
+      <div class="card-header">
+        <h3>Attendance Leaderboard (Click Doctor)</h3>
+        <div class="card-actions">
+          <select id="leaderboardSort" onchange="renderAll()">
+            <option value="attendance">Sort: Attendance %</option>
+            <option value="operated">Sort: Operated</option>
+            <option value="prepared">Sort: Prepared</option>
+          </select>
+        </div>
+      </div>
+      <div id="leaderboard"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>Operated (Blue) vs Prepared (Orange)</h3></div>
+      <div id="rolesChart"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3>Procedure Mix / Top Procedures</h3>
+      <div class="card-actions">
+        <select id="procedureMixLimit" onchange="renderProcedureMix()">
+          <option value="5">Top 5</option>
+          <option value="8" selected>Top 8</option>
+          <option value="all">All</option>
+        </select>
+      </div>
+    </div>
+    <div id="procedureMixChart"></div>
+  </div>
+
+  <!-- Resident Drill-Down Modal -->
+  <div id="residentModal" class="modal-backdrop" onclick="closeResidentModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="card-header">
+        <h3 id="residentModalTitle">Resident Logbook</h3>
+        <div class="card-actions">
+          <button type="button" id="exportDocCsvBtn" class="secondary-btn" onclick="exportResidentCsv()">Export CSV</button>
+          <button type="button" id="printBtn" class="secondary-btn" onclick="window.print()">Print</button>
+          <button type="button" onclick="closeResidentModal()">Close</button>
+        </div>
+      </div>
+      <div id="residentModalSummary" style="font-size:13px;color:#475569;margin-bottom:8px;"></div>
+      <table>
+        <thead><tr><th>Date</th><th>Procedure</th><th>Case #</th><th>Status</th><th>Role</th></tr></thead>
+        <tbody id="residentModalBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const CACHE_KEY = 'omfs_dashboard_cache_v1';
+    const IS_GITHUB_PAGES = location.hostname.endsWith('github.io');
+    let rawData = { rows: [] };
+    let currentResidentRows = [];
+    let currentResidentName = '';
+
+    function loadCached() {
+      try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c?.rows) rawData = c; } catch (_) {}
+      const docs = Array.from(new Set((rawData.rows || []).map(r => r.doctor).filter(Boolean))).sort();
+      const procs = Array.from(new Set((rawData.rows || []).map(r => r.procedure).filter(Boolean))).sort();
+      fillSelect('doctorFilter', docs, 'All Doctors');
+      fillSelect('procedureFilter', procs, 'All Procedures');
+      renderAll();
+    }
+
+    function getFilteredRows() {
+      const doc = document.getElementById('doctorFilter').value;
+      const proc = document.getElementById('procedureFilter').value;
+      const start = document.getElementById('startDate').value;
+      const end = document.getElementById('endDate').value;
+      return (rawData.rows || []).filter(r => {
+        if (doc && r.doctor !== doc) return false;
+        if (proc && r.procedure !== proc) return false;
+        const iso = parseIso(r.date);
+        if (start && iso && iso < start) return false;
+        if (end && iso && iso > end) return false;
+        return true;
+      });
+    }
+
+    function renderAll() {
+      const rows = getFilteredRows();
+      const cases = new Set(rows.map(r => r.caseNo || r.submissionId).filter(Boolean));
+      const elig = rows.filter(r => { const s = String(r.status||'').toLowerCase(); return s && s !== 'not assigned' && !s.startsWith('excused'); });
+      const att = elig.filter(r => String(r.status||'').toLowerCase() === 'attended');
+      const op = rows.filter(r => /operat/i.test(r.role || '')).length;
+      const prep = rows.filter(r => /prepar/i.test(r.role || '')).length;
+
+      document.getElementById('kpiSurgeries').textContent = cases.size;
+      document.getElementById('kpiAttendance').textContent = `${elig.length ? ((att.length/elig.length)*100).toFixed(2) : 0}%`;
+      document.getElementById('kpiOperated').textContent = op;
+      document.getElementById('kpiPrepared').textContent = prep;
+
+      const byDoc = new Map();
+      rows.forEach(r => {
+        if (!r.doctor) return;
+        if (!byDoc.has(r.doctor)) byDoc.set(r.doctor, { doctor: r.doctor, attended: 0, eligible: 0, operated: 0, prepared: 0 });
+        const e = byDoc.get(r.doctor);
+        const s = String(r.status||'').toLowerCase();
+        if (s && s !== 'not assigned' && !s.startsWith('excused')) { e.eligible += 1; if (s === 'attended') e.attended += 1; }
+        if (/operat/i.test(r.role || '')) e.operated += 1;
+        if (/prepar/i.test(r.role || '')) e.prepared += 1;
+      });
+
+      const sortBy = document.getElementById('leaderboardSort').value;
+      const lb = Array.from(byDoc.values()).map(d => ({ ...d, pct: d.eligible ? Number(((d.attended/d.eligible)*100).toFixed(2)) : 0 }))
+        .sort((a,b) => sortBy==='operated' ? b.operated-a.operated : sortBy==='prepared' ? b.prepared-a.prepared : b.pct-a.pct);
+
+      document.getElementById('leaderboard').innerHTML = lb.map(d => `
+        <div class="bar-row">
+          <button type="button" class="doc-link" onclick="openResidentModal('${escJs(d.doctor)}')">${esc(d.doctor)}</button>
+          <div class="bar-track"><div class="bar-fill" style="width:${d.pct}%"></div></div>
+          <div class="bar-meta"><span>${d.pct}%</span><span class="stat-pill">${d.attended}/${d.eligible}</span></div>
+        </div>`).join('');
+
+      const maxRole = Math.max(1, ...lb.map(d => d.operated + d.prepared));
+      document.getElementById('rolesChart').innerHTML = lb.map(d => `
+        <div class="bar-row">
+          <button type="button" class="doc-link" onclick="openResidentModal('${escJs(d.doctor)}')">${esc(d.doctor)}</button>
+          <div class="bar-track"><div class="bar-op" style="width:${(d.operated/maxRole)*100}%"></div><div class="bar-prep" style="width:${(d.prepared/maxRole)*100}%"></div></div>
+          <div class="bar-meta"><span class="stat-pill op">Op ${d.operated}</span><span class="stat-pill prep">Prep ${d.prepared}</span></div>
+        </div>`).join('');
+
+      renderProcedureMix(rows);
+    }
+
+    function renderProcedureMix(rows = getFilteredRows()) {
+      const limit = document.getElementById('procedureMixLimit').value;
+      const map = new Map();
+      const seen = new Set();
+      rows.forEach(r => {
+        const proc = String(r.procedure || 'Unspecified').trim() || 'Unspecified';
+        const key = `${proc}::${r.caseNo || r.submissionId || ''}`;
+        if (r.caseNo || r.submissionId) { if (seen.has(key)) return; seen.add(key); }
+        const e = map.get(proc) || { proc, count: 0, op: 0 };
+        e.count += 1;
+        if (/operat/i.test(r.role || '')) e.op += 1;
+        map.set(proc, e);
+      });
+      const sorted = Array.from(map.values()).sort((a,b) => b.count - a.count);
+      const items = limit === 'all' ? sorted : sorted.slice(0, Number(limit) || 8);
+      const max = Math.max(1, ...items.map(x => x.count));
+      const total = sorted.reduce((s,x)=>s+x.count,0) || 1;
+      document.getElementById('procedureMixChart').innerHTML = items.map(x => `
+        <div class="bar-row">
+          <span>${esc(x.proc)}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${(x.count/max)*100}%"></div></div>
+          <div class="bar-meta"><span>${x.count}</span><span class="stat-pill">${((x.count/total)*100).toFixed(1)}%</span><span class="stat-pill op">Op ${x.op}</span></div>
+        </div>`).join('');
+    }
+
+    function openResidentModal(doc) {
+      currentResidentName = doc;
+      currentResidentRows = (rawData.rows || []).filter(r => r.doctor === doc);
+      const op = currentResidentRows.filter(r => /operat/i.test(r.role || '')).length;
+      const prep = currentResidentRows.filter(r => /prepar/i.test(r.role || '')).length;
+      document.getElementById('residentModalTitle').textContent = `${doc} — Logbook`;
+      document.getElementById('residentModalSummary').textContent = `${currentResidentRows.length} total entries · ${op} operated · ${prep} prepared`;
+      document.getElementById('residentModalBody').innerHTML = currentResidentRows.map(r => `
+        <tr><td>${esc(r.date||'')}</td><td>${esc(r.procedure||'')}</td><td>${esc(r.caseNo||'')}</td><td>${esc(r.status||'')}</td><td>${esc(r.role||'')}</td></tr>`).join('');
+      document.getElementById('residentModal').classList.add('show');
+    }
+
+    function closeResidentModal() { document.getElementById('residentModal').classList.remove('show'); }
+
+    function exportResidentCsv() {
+      const lines = [['Date','Procedure','Case #','Status','Role'].join(',')];
+      currentResidentRows.forEach(r => lines.push([r.date,r.procedure,r.caseNo,r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `${currentResidentName.replace(/\s+/g,'_')}_logbook.csv`;
+      a.click();
+    }
+
+    function applyPreset(p) {
+      const now = new Date(), end = iso(now);
+      let start = end;
+      if (p === 'week') { const d = new Date(now); d.setDate(now.getDate() - ((now.getDay()+6)%7)); start = iso(d); }
+      else if (p === 'month') start = iso(new Date(now.getFullYear(), now.getMonth(), 1));
+      else if (p === '30d') { const d = new Date(now); d.setDate(now.getDate()-29); start = iso(d); }
+      document.getElementById('startDate').value = start;
+      document.getElementById('endDate').value = end;
+      renderAll();
+    }
+    function resetFilters() { ['doctorFilter','procedureFilter','startDate','endDate'].forEach(id=>document.getElementById(id).value=''); renderAll(); }
+    async function refreshFromApi() {
+      const url = localStorage.getItem('omfs_api_url'); if (!url) return;
+      const token = localStorage.getItem('omfs_api_token') || '';
+      const cb = `__omfs_stats_${Date.now()}`;
+      const s = document.createElement('script');
+      window[cb] = d => { if (d?.ok) { rawData = d; localStorage.setItem(CACHE_KEY, JSON.stringify(d)); loadCached(); } s.remove(); };
+      s.src = `${url}?action=dashboard${token?`&token=${encodeURIComponent(token)}`:''}&callback=${cb}`;
+      document.body.appendChild(s);
+    }
+    function iso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function parseIso(v) { const m = String(v||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : String(v||'').slice(0,10); }
+    function fillSelect(id, items, label) { const el=document.getElementById(id); el.innerHTML=`<option value="">${label}</option>`+items.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join(''); }
+    function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function escJs(s) { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+    loadCached();
+  </script>
+</body>
+</html>
