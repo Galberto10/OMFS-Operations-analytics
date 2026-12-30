@@ -551,11 +551,9 @@
     </div>
     <div class="collapsible-body">
       <div class="log-controls">
-        <input id="caseLogSearch" type="search" placeholder="Search case #, MRN, doctor, procedure, status, or role..." oninput="resetLogLimitAndRender()" />
-        <label class="check-pill"><input id="showCaseCol" type="checkbox" checked onchange="syncLogCols()" /> Case #</label>
-        <label class="check-pill"><input id="showFileCol" type="checkbox" checked onchange="syncLogCols()" /> Patient File No</label>
-        <label class="check-pill"><input id="filterOperatedOnly" type="checkbox" onchange="resetLogLimitAndRender()" /> Operated</label>
-      </div>
+  <input id="caseLogSearch" type="search" placeholder="Search case #, MRN, doctor, procedure, status, or role..." oninput="resetLogLimitAndRender()" />
+  <label class="check-pill"><input id="filterOperatedOnly" type="checkbox" onchange="resetLogLimitAndRender()" /> Operated</label>
+  </div>
       <div id="caseLogGroups" class="date-groups"></div>
       <div class="log-footer">
         <span id="caseLogCount"></span>
