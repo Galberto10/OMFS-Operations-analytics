@@ -510,9 +510,9 @@
   <!-- Charts (collapsed by default) -->
   <div class="row charts">
     <div class="card collapsed" id="leaderboardCard">
-      <div class="card-header">
-        <h3>Attendance Leaderboard (All Doctors)</h3>
-        <div class="card-actions">
+              <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;">
+          <h3 style="margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">Attendance Leaderboard (All Doctors)</h3>
+          <div class="card-actions" style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
           <select id="leaderboardSort" aria-label="Sort leaderboard" onchange="renderLeaderboardCharts()">
             <option value="attendance">Sort: Attendance %</option>
             <option value="operated">Sort: Operated</option>
