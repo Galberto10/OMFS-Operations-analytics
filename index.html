@@ -1149,13 +1149,6 @@
       return Array.from(map.entries()).sort((a, b) => parseAnyDateToIso(b[0]).localeCompare(parseAnyDateToIso(a[0])));
     }
 
-    function syncLogCols() {
-      const showCase = document.getElementById('showCaseCol').checked;
-      const showFile = document.getElementById('showFileCol').checked;
-      document.querySelectorAll('[data-col="caseNo"]').forEach((el) => el.classList.toggle('hidden-col', !showCase));
-      document.querySelectorAll('[data-col="patientFileNo"]').forEach((el) => el.classList.toggle('hidden-col', !showFile));
-    }
-
     function renderCaseLogGroups() {
       const filtered = getFilteredLogRows();
       const visibleRows = filtered.slice(0, logLimit);
@@ -1186,8 +1179,8 @@
                 <table>
                   <thead>
                     <tr>
-                      <th data-col="caseNo">Case #</th>
-                      <th data-col="patientFileNo">Patient File No</th>
+                      <th Case #</th>
+                      <th Patient File No</th>
                       <th>Date</th>
                       <th>Procedure</th>
                       <th>Doctor</th>
@@ -1198,8 +1191,8 @@
                   <tbody>
                     ${dateRows.map((r) => `
                       <tr>
-                        <td data-col="caseNo">${escapeHtml(r.caseNo || '')}</td>
-                        <td data-col="patientFileNo">${escapeHtml(r.patientFileNo || '')}</td>
+                        <td>${escapeHtml(r.caseNo || '')}</td>
+                        <td>${escapeHtml(r.patientFileNo || '')}</td>
                         <td>${escapeHtml(r.date || '')}</td>
                         <td>${escapeHtml(r.procedure || '')}</td>
                         <td>${escapeHtml(r.doctor || '')}</td>
