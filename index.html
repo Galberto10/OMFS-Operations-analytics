@@ -179,11 +179,13 @@
     @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 760px) { .elig-grid { grid-template-columns: 1fr; } }
     @media (max-width: 640px) {
-      body { margin: 12px; }
-      .kpis { grid-template-columns: 1fr; }
-      .roster-row { grid-template-columns: 1fr 1fr; }
-      .roster-name { grid-column: 1 / -1; }
-    }
+  #caseLogCard .card-header { flex-wrap: wrap; }
+  #caseLogCard .card-actions { width: 100%; justify-content: flex-start; }
+  body { margin: 12px; }
+  .kpis { grid-template-columns: 1fr; }
+  .roster-row { grid-template-columns: 1fr 1fr; }
+  .roster-name { grid-column: 1 / -1; }
+}
   </style>
 </head>
 <body>
