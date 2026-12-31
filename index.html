@@ -157,7 +157,7 @@
     .log-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: #475569; }
     .field-box { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; min-width: 0; }
     .field-label { font-size: 11px; line-height: 1.1; color: #64748b; font-weight: 500; white-space: nowrap; }
-    .field-box input { border: none; padding: 0; margin: 0; width: 100%; min-height: 22px; font-size: 13px; color: #0f172a; background: transparent; }
+    .field-box input, .field-box select { border: none; padding: 0; margin: 0; width: 100%; min-height: 22px; font-size: 13px; color: #0f172a; background: transparent; }
     .roster-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 0.8fr) minmax(150px, 1.2fr); gap: 8px; margin: 8px 0; align-items: center; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
     .roster-row.hidden-row { display: none; }
     .roster-name { font-weight: 500; overflow-wrap: anywhere; }
@@ -283,8 +283,9 @@
         </div>
         <label class="field-box" for="newProf">
           <span class="field-label">Case Prof / Supervisor</span>
-          <input id="newProf" list="profList" type="text" placeholder="e.g. Prof. Ali" oninput="saveDraft()" />
-          <datalist id="profList"></datalist>
+          <select id="newProf" onchange="saveDraft()">
+            <option value="">Select Prof / Supervisor</option>
+          </select>
         </label>
         <label class="field-box" for="newPatientFileNo">
           <span class="field-label">Patient file # (optional)</span>
@@ -713,7 +714,9 @@
       const computedAll = computeAnalyticsFromRows(rows);
       fillSelect('doctorFilter', (data?.doctors?.length ? data.doctors : computedAll.doctors), docFilter, 'All Doctors');
       fillSelect('procedureFilter', (data?.procedures?.length ? data.procedures : computedAll.procedures), procFilter, 'All Procedures');
-      const profList = Array.from(new Set([...(data?.profs || []), ...computedAll.profs])).sort((a, b) => a.localeCompare(b));
+      const profList = Array.isArray(data?.profs)
+        ? Array.from(new Set(data.profs.map((p) => String(p || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b))
+        : computedAll.profs;
       fillSelect('profFilter', profList, profFilter, 'All Profs');
       syncProcedureOptions(data?.procedures?.length ? data.procedures : computedAll.procedures);
       syncProfOptions(profList);
@@ -810,7 +813,14 @@
     function cssEscape(s) { return (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g,'\\$&'); }
     function fillSelect(id, items, cur, placeholder) { const el = document.getElementById(id); el.innerHTML = `<option value="">${placeholder}</option>` + (items||[]).map(x => `<option value="${escapeHtml(x)}" ${x===cur?'selected':''}>${escapeHtml(x)}</option>`).join(''); }
     function syncProcedureOptions(procs) { knownProcedures = Array.from(new Set((procs||[]).map(p=>String(p||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b)); document.getElementById('procedureList').innerHTML = knownProcedures.map(p=>`<option value="${escapeHtml(p)}"></option>`).join(''); const preset = document.getElementById('procedurePreset'); const cur = document.getElementById('newProcedure').value.trim(); preset.innerHTML = '<option value="">Previous procedures (optional)</option><option value="__NEW__">+ Enter new procedure name...</option>' + knownProcedures.map(p=>`<option value="${escapeHtml(p)}" ${p===cur?'selected':''}>${escapeHtml(p)}</option>`).join(''); }
-    function syncProfOptions(profs) { knownProfs = Array.from(new Set((profs||[]).map(p=>String(p||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b)); document.getElementById('profList').innerHTML = knownProfs.map(p=>`<option value="${escapeHtml(p)}"></option>`).join(''); }
+    function syncProfOptions(profs) {
+      knownProfs = Array.from(new Set((profs || []).map((p) => String(p || '').trim()).filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b));
+      const cur = newProfEl.value;
+      newProfEl.innerHTML =
+        '<option value="">Select Prof / Supervisor</option>' +
+        knownProfs.map((p) => `<option value="${escapeHtml(p)}" ${p === cur ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('');
+    }
     function onProcedurePresetChange() { const p = document.getElementById('procedurePreset').value; const i = document.getElementById('newProcedure'); if (p==='__NEW__') { i.value=''; i.focus(); } else if (p) i.value = p; saveDraft(); syncEligibilityFromNewProcedure(); }
     function onNewProcedureInput() { const v = document.getElementById('newProcedure').value.trim(); document.getElementById('procedurePreset').value = !v ? '' : (knownProcedures.includes(v) ? v : '__NEW__'); }
     function resetLogLimitAndRender() { logLimit = LOG_PAGE_SIZE; renderCaseLogGroups(); }
@@ -821,7 +831,7 @@
     function buildUrl(action, extra={}) { const u = new URLSearchParams({ action, ...extra }); if (apiTokenEl.value.trim()) u.set('token', apiTokenEl.value.trim()); return `${apiUrlEl.value.trim()}?${u}`; }
     function jsonpRequest(action, extra={}) { return new Promise((resolve, reject) => { const cb = `__omfs_${Date.now()}_${Math.random().toString(36).slice(2,7)}`; const s = document.createElement('script'); const t = setTimeout(()=>{cleanup();reject(new Error('JSONP timeout'));},15000); function cleanup(){clearTimeout(t);try{delete window[cb];}catch(_){}s.remove();} window[cb]=d=>{cleanup();resolve(d);}; s.onerror=()=>{cleanup();reject(new Error('JSONP failed'));}; s.src=buildUrl(action,{...extra,callback:cb}); document.body.appendChild(s); }); }
     async function getApiData(action, extra={}) { if (IS_GITHUB_PAGES) return jsonpRequest(action, extra); try { return await (await fetch(buildUrl(action, extra))).json(); } catch(_) { return jsonpRequest(action, extra); } }
-    async function loadRoster() { if (!apiUrlEl.value.trim()) return; const d = await getApiData('roster'); if (d?.ok) { rosterDoctors = d.doctors || []; if (Array.isArray(d.profs) && d.profs.length) syncProfOptions(d.profs); renderRosterForm(); restoreDraft(); renderEligibilitySection(); } }
+    async function loadRoster() { if (!apiUrlEl.value.trim()) return; const d = await getApiData('roster'); if (d?.ok) { rosterDoctors = d.doctors || []; if (Array.isArray(d.profs)) syncProfOptions(d.profs); renderRosterForm(); restoreDraft(); renderEligibilitySection(); } }
     function renderRosterForm() { document.getElementById('rosterForm').innerHTML = rosterDoctors.map(doc => `<div class="roster-row" data-doc-name="${escapeHtml(doc.toLowerCase())}"><span class="roster-name">${escapeHtml(doc)}</span><select data-doc="${escapeHtml(doc)}" data-field="status" onchange="saveDraft()"><option value="Attended">Attended</option><option value="Absent">Absent</option><option value="Excused">Excused</option></select><select data-doc="${escapeHtml(doc)}" data-field="role" onchange="saveDraft()"><option value="">(No role)</option><option value="Prepared + Operated">Prepared + Operated</option><option value="Operated (Cover / Reassigned)">Operated (Cover / Reassigned)</option><option value="Prepared Only (Did Not Operate)">Prepared Only (Did Not Operate)</option></select></div>`).join(''); }
     function filterRosterRows() { const q = document.getElementById('rosterSearch').value.trim().toLowerCase(); document.querySelectorAll('#rosterForm .roster-row').forEach(r => r.classList.toggle('hidden-row', Boolean(q) && !(r.dataset.docName||'').includes(q))); }
     function markAllRosterAttended() { document.querySelectorAll('#rosterForm select[data-field="status"]').forEach(s=>s.value='Attended'); saveDraft(); }
@@ -848,7 +858,7 @@
         if (!d) return;
         if (d.date) newDateEl.value = d.date;
         if (d.procedure) document.getElementById('newProcedure').value = d.procedure;
-        if (d.prof) newProfEl.value = d.prof;
+        if (d.prof && knownProfs.includes(d.prof)) newProfEl.value = d.prof;
         if (d.patientFileNo) document.getElementById('newPatientFileNo').value = d.patientFileNo;
         Object.entries(d.entries || {}).forEach(([doc, v]) => {
           const s = document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="status"]`);
