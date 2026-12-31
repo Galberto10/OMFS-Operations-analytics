@@ -44,7 +44,6 @@
     .card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
 
-    /* KPI Card Color Themes (synced with Operations & Log) */
     .kpi-surgeries { background: #dcfce7; border-color: #86efac; color: #14532d; }
     .kpi-operated { background: #f3e8ff; border-color: #d8b4fe; color: #581c87; }
     .kpi-prepared { background: #ffedd5; border-color: #fb923c; color: #9a3412; }
@@ -54,7 +53,6 @@
     .att-yellow { background: #fef9c3; border-color: #facc15; color: #713f12; }
     .att-red { background: #fee2e2; border-color: #f87171; color: #7f1d1d; }
 
-    /* Status & Role Badges (synced with Operations & Log) */
     .status-badge, .role-badge {
       display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
       font-weight: 600; line-height: 1.35; white-space: nowrap; border: 1px solid transparent;
@@ -92,21 +90,14 @@
 
     .modal-backdrop { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, 0.5); z-index: 9999; }
     .modal-backdrop.show { display: flex; }
-    .modal-card { width: min(780px, 100%); max-height: 85vh; overflow: auto; background: #fff; border-radius: 14px; padding: 20px; border: 1px solid #e2e8f0; }
+    .modal-card { width: min(840px, 100%); max-height: 85vh; overflow: auto; background: #fff; border-radius: 14px; padding: 20px; border: 1px solid #e2e8f0; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
 
-    /* Dedicated print container (avoids iOS Safari :not() / overlay blank-page bugs) */
     #printLogbookSheet { display: none; }
     body.printing-logbook #printLogbookSheet {
-      display: block;
-      position: fixed;
-      inset: 0;
-      z-index: 10000;
-      overflow: auto;
-      padding: 16px;
-      background: #fff;
-      color: #0f172a;
+      display: block; position: fixed; inset: 0; z-index: 10000; overflow: auto;
+      padding: 16px; background: #fff; color: #0f172a;
     }
 
     @media (max-width: 900px) { .kpis, .charts { grid-template-columns: 1fr; } }
@@ -118,31 +109,12 @@
     }
 
     @page { margin: 14mm 12mm; }
-
     @media print {
       body > :not(#printLogbookSheet) { display: none !important; }
       body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      #printLogbookSheet {
-        display: block !important;
-        position: static !important;
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        background: #fff !important;
-        color: #0f172a !important;
-      }
-      #printLogbookSheet table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 12px;
-        margin-top: 8px;
-      }
-      #printLogbookSheet th,
-      #printLogbookSheet td {
-        border-bottom: 1px solid #cbd5e1;
-        padding: 6px 8px;
-        text-align: left;
-      }
+      #printLogbookSheet { display: block !important; position: static !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+      #printLogbookSheet table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+      #printLogbookSheet th, #printLogbookSheet td { border-bottom: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
       .no-print { display: none !important; }
     }
   </style>
@@ -165,6 +137,7 @@
   <div class="toolbar">
     <select id="doctorFilter" onchange="renderAll()"><option value="">All Doctors</option></select>
     <select id="procedureFilter" onchange="renderAll()"><option value="">All Procedures</option></select>
+    <select id="profFilter" onchange="renderAll()"><option value="">All Profs</option></select>
     <label class="field-box" for="startDate"><span class="field-label">Start date (from)</span><input id="startDate" type="date" onchange="renderAll()" /></label>
     <label class="field-box" for="endDate"><span class="field-label">End date (to)</span><input id="endDate" type="date" onchange="renderAll()" /></label>
     <button type="button" class="secondary-btn" onclick="resetFilters()">Reset</button>
@@ -205,25 +178,32 @@
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-header">
-      <h3>Procedure Mix / Top Procedures</h3>
-      <div class="card-actions">
-        <select id="procedureMixLimit" onchange="renderProcedureMix()">
-          <option value="5" selected>Top 5</option>
-          <option value="10">Top 10</option>
-          <option value="all">All</option>
-        </select>
+  <div class="row charts">
+    <div class="card">
+      <div class="card-header">
+        <h3>Procedure Mix / Top Procedures</h3>
+        <div class="card-actions">
+          <select id="procedureMixLimit" onchange="renderProcedureMix()">
+            <option value="5" selected>Top 5</option>
+            <option value="10">Top 10</option>
+            <option value="all">All</option>
+          </select>
+        </div>
       </div>
+      <div id="procedureMixChart"></div>
     </div>
-    <div id="procedureMixChart"></div>
+
+    <div class="card">
+      <div class="card-header"><h3>Cases by Prof (Supervisor)</h3></div>
+      <div id="profChart"></div>
+    </div>
   </div>
 
   <div class="card" style="margin-top:12px;">
     <div class="card-header">
       <h3>Completed Surgeries</h3>
       <div class="card-actions">
-        <input id="caseHistorySearch" type="search" placeholder="Search procedure or file no..." oninput="renderCaseHistory()" />
+        <input id="caseHistorySearch" type="search" placeholder="Search procedure, Prof, or file no..." oninput="renderCaseHistory()" />
         <button type="button" class="secondary-btn" onclick="exportCaseHistoryCsv()">Export CSV</button>
         <button type="button" id="toggleCompletedSurgeriesBtn" class="secondary-btn" onclick="toggleCompletedSurgeries()">Collapse</button>
       </div>
@@ -237,6 +217,7 @@
               <th>Date</th>
               <th>Patient File No</th>
               <th>Procedure</th>
+              <th>Prof</th>
               <th>Operators</th>
             </tr>
           </thead>
@@ -259,7 +240,7 @@
       </div>
       <div id="residentModalSummary" style="font-size:13px;color:#475569;margin-bottom:8px;"></div>
       <table>
-        <thead><tr><th>Date</th><th>Procedure</th><th>Patient File No</th><th>Status</th><th>Role</th></tr></thead>
+        <thead><tr><th>Date</th><th>Procedure</th><th>Patient File No</th><th>Prof</th><th>Status</th><th>Role</th></tr></thead>
         <tbody id="residentModalBody"></tbody>
       </table>
     </div>
@@ -278,14 +259,12 @@
 
     function getPatientFileNo(row) {
       if (!row || typeof row !== 'object') return '';
-      return String(
-        row.patientFileNo ??
-        row['Patient File No'] ??
-        row.patient_file_no ??
-        ''
-      ).trim();
+      return String(row.patientFileNo ?? row['Patient File No'] ?? row.patient_file_no ?? '').trim();
     }
-
+    function getProf(row) {
+      if (!row || typeof row !== 'object') return '';
+      return String(row.prof ?? row.Prof ?? row.supervisor ?? row.Supervisor ?? '').trim();
+    }
     function getStatusBadgeHtml(status) {
       const raw = String(status || '').trim();
       if (!raw) return '';
@@ -309,20 +288,27 @@
     }
     function loadCached() {
       try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c?.rows) rawData = c; } catch (_) {}
-      const docs = Array.from(new Set((rawData.rows || []).map(r => r.doctor).filter(Boolean))).sort();
-      const procs = Array.from(new Set((rawData.rows || []).map(r => r.procedure).filter(Boolean))).sort();
-      fillSelect('doctorFilter', docs, 'All Doctors');
-      fillSelect('procedureFilter', procs, 'All Procedures');
+      const prevDoc = document.getElementById('doctorFilter').value;
+      const prevProc = document.getElementById('procedureFilter').value;
+      const prevProf = document.getElementById('profFilter').value;
+      const docs = Array.from(new Set([...(rawData.doctors || []), ...(rawData.rows || []).map(r => r.doctor).filter(Boolean)])).sort();
+      const procs = Array.from(new Set([...(rawData.procedures || []), ...(rawData.rows || []).map(r => r.procedure).filter(Boolean)])).sort();
+      const profs = Array.from(new Set([...(rawData.profs || []), ...(rawData.rows || []).map(r => getProf(r)).filter(Boolean)])).sort();
+      fillSelect('doctorFilter', docs, 'All Doctors', prevDoc);
+      fillSelect('procedureFilter', procs, 'All Procedures', prevProc);
+      fillSelect('profFilter', profs, 'All Profs', prevProf);
       renderAll();
     }
     function getFilteredRows() {
       const doc = document.getElementById('doctorFilter').value;
       const proc = document.getElementById('procedureFilter').value;
+      const prof = document.getElementById('profFilter').value;
       const start = document.getElementById('startDate').value;
       const end = document.getElementById('endDate').value;
       return (rawData.rows || []).filter(r => {
         if (doc && r.doctor !== doc) return false;
         if (proc && r.procedure !== proc) return false;
+        if (prof && getProf(r) !== prof) return false;
         const iso = parseIso(r.date);
         if (start && iso && iso < start) return false;
         if (end && iso && iso > end) return false;
@@ -374,7 +360,30 @@
         </div>`).join('');
 
       renderProcedureMix(rows);
+      renderProfChart(rows);
       renderCaseHistory(rows);
+    }
+    function renderProfChart(rows = getFilteredRows()) {
+      const byProf = new Map();
+      rows.forEach(r => {
+        const prof = getProf(r);
+        const key = String(r.caseNo || r.submissionId || `${r.date}::${r.procedure}`).trim();
+        if (!prof || !key) return;
+        if (!byProf.has(prof)) byProf.set(prof, new Set());
+        byProf.get(prof).add(key);
+      });
+      const items = Array.from(byProf.entries())
+        .map(([prof, set]) => ({ prof, count: set.size }))
+        .sort((a, b) => b.count - a.count || a.prof.localeCompare(b.prof));
+      const max = Math.max(1, ...items.map(x => x.count));
+      document.getElementById('profChart').innerHTML = items.length
+        ? items.map(x => `
+            <div class="bar-row">
+              <span>${esc(x.prof)}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:${(x.count/max)*100}%"></div></div>
+              <div class="bar-meta"><span>${x.count}</span></div>
+            </div>`).join('')
+        : '<div style="color:#64748b;font-size:13px;">No Prof assignments recorded yet.</div>';
     }
     function renderProcedureMix(rows = getFilteredRows()) {
       const limit = document.getElementById('procedureMixLimit').value;
@@ -418,24 +427,19 @@
             date: r.date || '',
             iso: parseIso(r.date),
             procedure: r.procedure || 'Unspecified',
+            prof: getProf(r),
             patientFileNo: getPatientFileNo(r),
             operators: new Set(),
           });
         }
         const item = byKey.get(key);
-        if (!item.patientFileNo && getPatientFileNo(r)) {
-          item.patientFileNo = getPatientFileNo(r);
-        }
+        if (!item.patientFileNo && getPatientFileNo(r)) item.patientFileNo = getPatientFileNo(r);
+        if (!item.prof && getProf(r)) item.prof = getProf(r);
         const doc = String(r.doctor || '').trim();
-        if (doc && /operat/i.test(r.role || '')) {
-          item.operators.add(doc);
-        }
+        if (doc && /operat/i.test(r.role || '')) item.operators.add(doc);
       });
       return Array.from(byKey.values())
-        .map(item => ({
-          ...item,
-          operatorsText: Array.from(item.operators).sort((a, b) => a.localeCompare(b)).join(', '),
-        }))
+        .map(item => ({ ...item, operatorsText: Array.from(item.operators).sort((a, b) => a.localeCompare(b)).join(', ') }))
         .sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
     }
     function renderCaseHistory(rows = getFilteredRows()) {
@@ -445,6 +449,7 @@
         return (
           String(item.procedure).toLowerCase().includes(q) ||
           String(item.patientFileNo).toLowerCase().includes(q) ||
+          String(item.prof).toLowerCase().includes(q) ||
           String(item.operatorsText).toLowerCase().includes(q) ||
           String(item.date).toLowerCase().includes(q)
         );
@@ -462,19 +467,16 @@
               <td style="white-space:nowrap;">${esc(item.date)}</td>
               <td style="white-space:nowrap;">${esc(item.patientFileNo)}</td>
               <td>${esc(item.procedure)}</td>
+              <td>${esc(item.prof || '—')}</td>
               <td>${esc(item.operatorsText || '—')}</td>
             </tr>
           `).join('')
-        : `<tr><td colspan="4" style="color:#64748b;">No matching surgeries found.</td></tr>`;
+        : `<tr><td colspan="5" style="color:#64748b;">No matching surgeries found.</td></tr>`;
     }
     function exportCaseHistoryCsv() {
-      const lines = [['Date', 'Patient File No', 'Procedure', 'Operators'].join(',')];
+      const lines = [['Date', 'Patient File No', 'Procedure', 'Prof', 'Operators'].join(',')];
       currentCaseHistoryRows.forEach(item => {
-        lines.push(
-          [item.date, item.patientFileNo, item.procedure, item.operatorsText]
-            .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`)
-            .join(',')
-        );
+        lines.push([item.date, item.patientFileNo, item.procedure, item.prof, item.operatorsText].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
       });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
@@ -493,6 +495,7 @@
           <td>${esc(r.date||'')}</td>
           <td>${esc(r.procedure||'')}</td>
           <td>${esc(getPatientFileNo(r))}</td>
+          <td>${esc(getProf(r))}</td>
           <td>${getStatusBadgeHtml(r.status||'')}</td>
           <td>${getRoleBadgeHtml(r.role||'')}</td>
         </tr>`).join('');
@@ -508,8 +511,7 @@
       document.title = prevDocTitle;
     }
     function isTouchOrIos() {
-      return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-        (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
+      return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
     }
     function triggerSheetPrint() {
       const prevTitle = document.title;
@@ -537,6 +539,7 @@
           <td style="white-space:nowrap;">${esc(r.date || '')}</td>
           <td>${esc(r.procedure || '')}</td>
           <td style="white-space:nowrap;">${esc(getPatientFileNo(r))}</td>
+          <td>${esc(getProf(r))}</td>
           <td>${esc(r.status || '')}</td>
           <td>${esc(r.role || '')}</td>
         </tr>
@@ -555,6 +558,7 @@
               <th style="white-space:nowrap;">Date</th>
               <th>Procedure</th>
               <th style="white-space:nowrap;">Patient File No</th>
+              <th>Prof</th>
               <th>Status</th>
               <th>Role</th>
             </tr>
@@ -569,8 +573,6 @@
     function exportResidentPdf() {
       const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
       prevDocTitle = document.title;
-
-      // On iOS/mobile (including Home Screen PWA), stay in-app so Back to App always works
       if (!isTouchOrIos()) {
         const htmlDoc = `<!doctype html>
 <html lang="en">
@@ -608,7 +610,6 @@
           return;
         }
       }
-
       const sheet = document.getElementById('printLogbookSheet');
       document.title = `${safeName}_Logbook`;
       sheet.innerHTML = `
@@ -621,8 +622,8 @@
       document.body.classList.add('printing-logbook');
     }
     function exportResidentCsv() {
-      const lines = [['Date','Procedure','Patient File No','Status','Role'].join(',')];
-      currentResidentRows.forEach(r => lines.push([r.date,r.procedure,getPatientFileNo(r),r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
+      const lines = [['Date','Procedure','Patient File No','Prof','Status','Role'].join(',')];
+      currentResidentRows.forEach(r => lines.push([r.date,r.procedure,getPatientFileNo(r),getProf(r),r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
       a.download = `${currentResidentName.replace(/\s+/g,'_')}_logbook.csv`;
@@ -638,7 +639,7 @@
       document.getElementById('endDate').value = end;
       renderAll();
     }
-    function resetFilters() { ['doctorFilter','procedureFilter','startDate','endDate'].forEach(id=>document.getElementById(id).value=''); renderAll(); }
+    function resetFilters() { ['doctorFilter','procedureFilter','profFilter','startDate','endDate'].forEach(id=>document.getElementById(id).value=''); renderAll(); }
     async function refreshFromApi() {
       const url = localStorage.getItem('omfs_api_url'); if (!url) return;
       const token = localStorage.getItem('omfs_api_token') || '';
@@ -650,7 +651,10 @@
     }
     function iso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
     function parseIso(v) { const m = String(v||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : String(v||'').slice(0,10); }
-    function fillSelect(id, items, label) { const el=document.getElementById(id); el.innerHTML=`<option value="">${label}</option>`+items.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join(''); }
+    function fillSelect(id, items, label, selectedVal = '') {
+      const el = document.getElementById(id);
+      el.innerHTML = `<option value="">${label}</option>` + items.map(x => `<option value="${esc(x)}" ${x === selectedVal ? 'selected' : ''}>${esc(x)}</option>`).join('');
+    }
     function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function escJs(s) { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
     loadCached();
