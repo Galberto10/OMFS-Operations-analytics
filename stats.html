@@ -44,6 +44,7 @@
     .card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
 
+    /* KPI Card Color Themes (synced with Operations & Log) */
     .kpi-surgeries { background: #dcfce7; border-color: #86efac; color: #14532d; }
     .kpi-operated { background: #f3e8ff; border-color: #d8b4fe; color: #581c87; }
     .kpi-prepared { background: #ffedd5; border-color: #fb923c; color: #9a3412; }
@@ -53,6 +54,7 @@
     .att-yellow { background: #fef9c3; border-color: #facc15; color: #713f12; }
     .att-red { background: #fee2e2; border-color: #f87171; color: #7f1d1d; }
 
+    /* Status & Role Badges (synced with Operations & Log) */
     .status-badge, .role-badge {
       display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
       font-weight: 600; line-height: 1.35; white-space: nowrap; border: 1px solid transparent;
@@ -92,40 +94,41 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
 
-    @media (max-width: 900px) { .kpis, .charts { grid-template-columns: 1fr; } }
-   @media (max-width: 640px) {
-  body { margin: 12px; }
-  .page-logo-wrap { width: 34px; height: 34px; }
-  .page-header h2 { font-size: 18px; }
-  .bar-row { grid-template-columns: minmax(90px, 125px) minmax(0, 1fr) auto; gap: 6px; }
-}
-
+    /* Dedicated print container (avoids iOS Safari :not() / overlay blank-page bugs) */
     #printLogbookSheet { display: none; }
 
-@media print {
-  body > * { display: none !important; }
-  #printLogbookSheet {
-    display: block !important;
-    position: static !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-    color: #0f172a !important;
-  }
-  #printLogbookSheet table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-  }
-  #printLogbookSheet th,
-  #printLogbookSheet td {
-    border-bottom: 1px solid #cbd5e1;
-    padding: 6px 8px;
-    text-align: left;
-  }
-}
-<div id="printLogbookSheet" aria-hidden="true"></div>
+    @media (max-width: 900px) { .kpis, .charts { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { margin: 12px; }
+      .page-logo-wrap { width: 34px; height: 34px; }
+      .page-header h2 { font-size: 18px; }
+      .bar-row { grid-template-columns: minmax(90px, 125px) minmax(0, 1fr) auto; gap: 6px; }
+    }
+
+    @media print {
+      body > * { display: none !important; }
+      #printLogbookSheet {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        color: #0f172a !important;
+      }
+      #printLogbookSheet table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      #printLogbookSheet th,
+      #printLogbookSheet td {
+        border-bottom: 1px solid #cbd5e1;
+        padding: 6px 8px;
+        text-align: left;
+      }
+    }
   </style>
 </head>
 <body>
@@ -207,7 +210,7 @@
         <div class="card-actions no-print">
           <button type="button" id="exportDocCsvBtn" class="secondary-btn" onclick="exportResidentCsv()">Export CSV</button>
           <button type="button" id="exportDocPdfBtn" class="secondary-btn" onclick="exportResidentPdf()">Export PDF</button>
-          <button type="button" id="printBtn" class="secondary-btn" onclick="window.print()">Print</button>
+          <button type="button" id="printBtn" class="secondary-btn" onclick="exportResidentPdf()">Print</button>
           <button type="button" onclick="closeResidentModal()">Close</button>
         </div>
       </div>
@@ -218,6 +221,8 @@
       </table>
     </div>
   </div>
+
+  <div id="printLogbookSheet" aria-hidden="true"></div>
 
   <script>
     const CACHE_KEY = 'omfs_dashboard_cache_v1';
@@ -350,53 +355,58 @@
       document.getElementById('residentModal').classList.add('show');
     }
     function closeResidentModal() {
-  document.body.classList.remove('printing-logbook');
-  document.getElementById('residentModal').classList.remove('show');
-}
+      document.body.classList.remove('printing-logbook');
+      document.getElementById('residentModal').classList.remove('show');
+    }
+    function buildPrintLogbookHtml() {
+      const summary = document.getElementById('residentModalSummary').textContent || '';
+      const rowsHtml = currentResidentRows.map(r => `
+        <tr>
+          <td>${esc(r.date || '')}</td>
+          <td>${esc(r.procedure || '')}</td>
+          <td>${esc(r.caseNo || '')}</td>
+          <td>${esc(r.status || '')}</td>
+          <td>${esc(r.role || '')}</td>
+        </tr>
+      `).join('');
+      return `
+        <h2 style="margin:0 0 6px;font-size:20px;">${esc(currentResidentName || 'Resident')} — Logbook</h2>
+        <div style="margin:0 0 12px;font-size:13px;color:#475569;">${esc(summary)}</div>
+        <table>
+          <thead><tr><th>Date</th><th>Procedure</th><th>Case #</th><th>Status</th><th>Role</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+    function exportResidentPdf() {
+      const sheet = document.getElementById('printLogbookSheet');
+      const prevTitle = document.title;
+      const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
 
-function buildPrintLogbookHtml() {
-  const summary = document.getElementById('residentModalSummary').textContent || '';
-  const rowsHtml = currentResidentRows.map(r => `
-    <tr>
-      <td>${esc(r.date || '')}</td>
-      <td>${esc(r.procedure || '')}</td>
-      <td>${esc(r.caseNo || '')}</td>
-      <td>${esc(r.status || '')}</td>
-      <td>${esc(r.role || '')}</td>
-    </tr>
-  `).join('');
+      sheet.innerHTML = buildPrintLogbookHtml();
+      document.title = `${safeName}_Logbook`;
 
-  return `
-    <h2 style="margin:0 0 6px;font-size:20px;">${esc(currentResidentName || 'Resident')} — Logbook</h2>
-    <div style="margin:0 0 12px;font-size:13px;color:#475569;">${esc(summary)}</div>
-    <table>
-      <thead>
-        <tr><th>Date</th><th>Procedure</th><th>Case #</th><th>Status</th><th>Role</th></tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-  `;
-}
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        document.title = prevTitle;
+        sheet.innerHTML = '';
+        window.removeEventListener('afterprint', cleanup);
+      };
 
-function exportResidentPdf() {
-  const sheet = document.getElementById('printLogbookSheet');
-  const prevTitle = document.title;
-  const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
-
-  sheet.innerHTML = buildPrintLogbookHtml();
-  document.title = `${safeName}_Logbook`;
-
-  const cleanup = () => {
-    document.title = prevTitle;
-    sheet.innerHTML = '';
-    window.removeEventListener('afterprint', cleanup);
-  };
-
-  window.addEventListener('afterprint', cleanup);
-  window.print();
-  // Longer fallback so iOS print sheet doesn't wipe content prematurely
-  setTimeout(cleanup, 15000);
-}
+      window.addEventListener('afterprint', cleanup);
+      window.print();
+      setTimeout(cleanup, 15000);
+    }
+    function exportResidentCsv() {
+      const lines = [['Date','Procedure','Case #','Status','Role'].join(',')];
+      currentResidentRows.forEach(r => lines.push([r.date,r.procedure,r.caseNo,r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `${currentResidentName.replace(/\s+/g,'_')}_logbook.csv`;
+      a.click();
+    }
     function applyPreset(p) {
       const now = new Date(), end = iso(now);
       let start = end;
@@ -425,4 +435,4 @@ function exportResidentPdf() {
     loadCached();
   </script>
 </body>
-</html
+</html>
