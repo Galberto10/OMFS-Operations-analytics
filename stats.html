@@ -36,6 +36,7 @@
     .nav-link.active { background: #0f172a; color: #fff; border-color: #0f172a; }
 
     .print-meta { display: none; margin: 0 0 12px; font-size: 12px; color: #475569; }
+    .print-copyright { display: none; margin-top: 18px; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 11px; color: #64748b; text-align: center; }
 
     .row { display: grid; gap: 12px; margin-bottom: 16px; }
     .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -78,8 +79,10 @@
     .stat-pill.prep { background: #ffedd5; color: #c2410c; }
     .doc-link { border: none; background: transparent; color: #0f172a; font-weight: 600; text-align: left; padding: 0; cursor: pointer; text-decoration: underline; }
 
-    .toolbar, .preset-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin-bottom: 12px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin-bottom: 12px; }
     .toolbar > * { flex: 1 1 155px; min-width: 0; }
+    .preset-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .preset-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .field-box { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; min-width: 0; }
     .field-label { font-size: 11px; line-height: 1.1; color: #64748b; font-weight: 500; white-space: nowrap; }
     .field-box input { border: none; padding: 0; margin: 0; width: 100%; min-height: 22px; font-size: 13px; color: #0f172a; background: transparent; }
@@ -124,7 +127,8 @@
       body:not(.printing-logbook) .preset-bar,
       body:not(.printing-logbook) .card-actions,
       body:not(.printing-logbook) #printLogbookSheet { display: none !important; }
-      body:not(.printing-logbook) .print-meta { display: block; }
+      body:not(.printing-logbook) .print-meta,
+      body:not(.printing-logbook) .print-copyright { display: block; }
       body:not(.printing-logbook) .card { break-inside: avoid; page-break-inside: avoid; }
       .no-print { display: none !important; }
     }
@@ -142,7 +146,6 @@
     <nav class="nav-links" aria-label="Primary">
       <a class="nav-link" href="./index.html">Operations &amp; Log</a>
       <a class="nav-link active" href="./stats.html">Statistics &amp; Charts</a>
-      <button type="button" class="nav-link" onclick="printStatsPage()">Print / Save PDF</button>
     </nav>
   </div>
 
@@ -157,9 +160,12 @@
   </div>
 
   <div class="preset-bar">
-    <button type="button" class="secondary-btn" onclick="applyPreset('week')">This Week</button>
-    <button type="button" class="secondary-btn" onclick="applyPreset('month')">This Month</button>
-    <button type="button" class="secondary-btn" onclick="applyPreset('30d')">Last 30 Days</button>
+    <div class="preset-buttons">
+      <button type="button" class="secondary-btn" onclick="applyPreset('week')">This Week</button>
+      <button type="button" class="secondary-btn" onclick="applyPreset('month')">This Month</button>
+      <button type="button" class="secondary-btn" onclick="applyPreset('30d')">Last 30 Days</button>
+    </div>
+    <button type="button" class="secondary-btn" onclick="printStatsPage()">Print / Save PDF</button>
   </div>
 
   <div id="printMeta" class="print-meta"></div>
@@ -241,6 +247,8 @@
     </div>
   </div>
 
+  <div id="statsPrintCopyright" class="print-copyright"></div>
+
   <div id="residentModal" class="modal-backdrop" onclick="closeResidentModal()">
     <div class="modal-card" onclick="event.stopPropagation()">
       <div class="card-header">
@@ -271,6 +279,13 @@
     let isCompletedSurgeriesCollapsed = false;
     let prevDocTitle = document.title;
 
+    function getCopyrightText(year = new Date().getFullYear()) {
+      return `\u00a9 ${year} Surgical Attendance & Case Analytics By Dr.Ali AlAhmad. All rights reserved.`;
+    }
+    function updatePrintCopyright() {
+      const el = document.getElementById('statsPrintCopyright');
+      if (el) el.textContent = getCopyrightText();
+    }
     function getPatientFileNo(row) {
       if (!row || typeof row !== 'object') return '';
       return String(row.patientFileNo ?? row['Patient File No'] ?? row.patient_file_no ?? '').trim();
@@ -377,6 +392,7 @@
       renderProfChart(rows);
       renderCaseHistory(rows);
       updatePrintMeta();
+      updatePrintCopyright();
     }
     function renderProfChart(rows = getFilteredRows()) {
       const byProf = new Map();
@@ -513,6 +529,7 @@
     }
     function printStatsPage() {
       updatePrintMeta();
+      updatePrintCopyright();
       document.body.classList.remove('printing-logbook');
       const prevTitle = document.title;
       document.title = 'Surgical_Statistics_Report';
@@ -601,8 +618,8 @@
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
-        <div class="print-copyright" style="margin-top:18px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:11px;color:#64748b;text-align:center;">
-          &copy; ${year} Surgical Attendance &amp; Case Analytics By Dr.Ali AlAhmad. All rights reserved.
+        <div class="print-copyright" style="display:block;margin-top:18px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:11px;color:#64748b;text-align:center;">
+          ${esc(getCopyrightText(year))}
         </div>
       `;
     }
