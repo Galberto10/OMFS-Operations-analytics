@@ -115,8 +115,11 @@
       .bar-row { grid-template-columns: minmax(90px, 125px) minmax(0, 1fr) auto; gap: 6px; }
     }
 
+    @page { margin: 14mm 12mm; }
+
     @media print {
       body > :not(#printLogbookSheet) { display: none !important; }
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       #printLogbookSheet {
         display: block !important;
         position: static !important;
@@ -375,53 +378,80 @@
       document.getElementById('printLogbookSheet').innerHTML = '';
       document.title = prevDocTitle;
     }
+    function isTouchOrIos() {
+      return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
+    }
+    function triggerSheetPrint() {
+      const prevTitle = document.title;
+      const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
+      document.title = `${safeName}_Logbook`;
+      window.print();
+      setTimeout(() => { document.title = prevTitle; }, 1500);
+    }
+    function getPrintLogoSrc() {
+      const img = document.getElementById('pageLogoImg');
+      const wrap = document.getElementById('pageLogoWrap');
+      if (wrap && wrap.classList.contains('is-fallback')) return '';
+      return new URL((img && img.getAttribute('src')) || './icon.png', window.location.href).href;
+    }
     function buildPrintLogbookHtml() {
       const summary = document.getElementById('residentModalSummary').textContent || '';
+      const year = new Date().getFullYear();
+      const logoSrc = getPrintLogoSrc();
+      const logoHtml = logoSrc
+        ? `<img src="${esc(logoSrc)}" alt="Logo" style="width:34px;height:34px;border-radius:8px;object-fit:cover;border:1px solid #cbd5e1;flex:0 0 auto;" />`
+        : `<div style="width:34px;height:34px;border-radius:8px;background:#0f172a;color:#38bdf8;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:0 0 auto;">+</div>`;
+
       const rowsHtml = currentResidentRows.map(r => `
         <tr>
-          <td>${esc(r.date || '')}</td>
+          <td style="white-space:nowrap;">${esc(r.date || '')}</td>
           <td>${esc(r.procedure || '')}</td>
-          <td>${esc(r.caseNo || '')}</td>
+          <td style="white-space:nowrap;">${esc(r.caseNo || '')}</td>
           <td>${esc(r.status || '')}</td>
           <td>${esc(r.role || '')}</td>
         </tr>
       `).join('');
+
       return `
+        <div style="display:flex;align-items:center;gap:10px;padding-bottom:10px;margin-bottom:14px;border-bottom:1px solid #cbd5e1;">
+          ${logoHtml}
+          <div style="font-size:16px;font-weight:700;color:#0f172a;line-height:1.2;">Surgical Attendance &amp; Case Analytics</div>
+        </div>
         <h2 style="margin:0 0 6px;font-size:20px;">${esc(currentResidentName || 'Resident')} — Logbook</h2>
         <div style="margin:0 0 12px;font-size:13px;color:#475569;">${esc(summary)}</div>
         <table>
-          <thead><tr><th>Date</th><th>Procedure</th><th>Case #</th><th>Status</th><th>Role</th></tr></thead>
+          <thead>
+            <tr>
+              <th style="white-space:nowrap;">Date</th>
+              <th>Procedure</th>
+              <th style="white-space:nowrap;">Case #</th>
+              <th>Status</th>
+              <th>Role</th>
+            </tr>
+          </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
+        <div class="print-copyright" style="margin-top:18px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:11px;color:#64748b;text-align:center;">
+          &copy; ${year} Surgical Attendance &amp; Case Analytics By Dr.Ali AlAhmad. All rights reserved.
+        </div>
       `;
     }
-    function isTouchOrIos() {
-  return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
-}
+    function exportResidentPdf() {
+      const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
+      prevDocTitle = document.title;
 
-function triggerSheetPrint() {
-  const prevTitle = document.title;
-  const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
-  document.title = `${safeName}_Logbook`;
-  window.print();
-  setTimeout(() => { document.title = prevTitle; }, 1500);
-}
-
-function exportResidentPdf() {
-  const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
-  prevDocTitle = document.title;
-
-  // On iOS/mobile (including Home Screen PWA), stay in-app so Back to App always works
-  if (!isTouchOrIos()) {
-    const htmlDoc = `<!doctype html>
+      // On iOS/mobile (including Home Screen PWA), stay in-app so Back to App always works
+      if (!isTouchOrIos()) {
+        const htmlDoc = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${esc(safeName)}_Logbook</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; color: #0f172a; background: #fff; }
+    @page { margin: 14mm 12mm; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; color: #0f172a; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .bar { display: flex; gap: 8px; margin-bottom: 14px; }
     button { padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; font-weight: 600; cursor: pointer; }
     .primary { background: #0f172a; color: #fff; border-color: #0f172a; }
@@ -439,28 +469,28 @@ function exportResidentPdf() {
   ${buildPrintLogbookHtml()}
 </body>
 </html>`;
-    const printWin = window.open('', '_blank');
-    if (printWin && printWin.document) {
-      printWin.document.open();
-      printWin.document.write(htmlDoc);
-      printWin.document.close();
-      printWin.focus();
-      setTimeout(() => { try { printWin.print(); } catch (_) {} }, 300);
-      return;
-    }
-  }
+        const printWin = window.open('', '_blank');
+        if (printWin && printWin.document) {
+          printWin.document.open();
+          printWin.document.write(htmlDoc);
+          printWin.document.close();
+          printWin.focus();
+          setTimeout(() => { try { printWin.print(); } catch (_) {} }, 300);
+          return;
+        }
+      }
 
-  const sheet = document.getElementById('printLogbookSheet');
-  document.title = `${safeName}_Logbook`;
-  sheet.innerHTML = `
-    <div class="no-print" style="position:sticky;top:0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;padding:10px 0 12px;margin-bottom:10px;background:#fff;border-bottom:1px solid #e2e8f0;">
-      <button type="button" onclick="triggerSheetPrint()">Print / Save PDF</button>
-      <button type="button" class="secondary-btn" onclick="exitStandalonePrint()">Back to App</button>
-    </div>
-    ${buildPrintLogbookHtml()}
-  `;
-  document.body.classList.add('printing-logbook');
-}
+      const sheet = document.getElementById('printLogbookSheet');
+      document.title = `${safeName}_Logbook`;
+      sheet.innerHTML = `
+        <div class="no-print" style="position:sticky;top:0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;padding:10px 0 12px;margin-bottom:10px;background:#fff;border-bottom:1px solid #e2e8f0;">
+          <button type="button" onclick="triggerSheetPrint()">Print / Save PDF</button>
+          <button type="button" class="secondary-btn" onclick="exitStandalonePrint()">Back to App</button>
+        </div>
+        ${buildPrintLogbookHtml()}
+      `;
+      document.body.classList.add('printing-logbook');
+    }
     function exportResidentCsv() {
       const lines = [['Date','Procedure','Case #','Status','Role'].join(',')];
       currentResidentRows.forEach(r => lines.push([r.date,r.procedure,r.caseNo,r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
