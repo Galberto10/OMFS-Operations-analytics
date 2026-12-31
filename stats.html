@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dept. Surgical Analytics — Statistics &amp; Charts</title>
+  <title>Dept. Surgical Analytics — Operations</title>
 
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icon.png" />
@@ -13,10 +13,9 @@
   <meta name="apple-mobile-web-app-title" content="Surgical Analytics" />
   <meta name="theme-color" content="#0f172a" />
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-
   <style>
     *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body { max-width: 100%; overflow-x: hidden; }
     body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
 
@@ -33,28 +32,37 @@
     .page-logo-wrap.is-fallback .page-logo-fallback { display: block; }
     .page-header h2 { margin: 0; font-size: 23px; line-height: 1.2; }
 
-    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .nav-links { display: flex; gap: 8px; align-items: center; }
     .nav-link {
       text-decoration: none; padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600;
       border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
     }
     .nav-link.active { background: #0f172a; color: #fff; border-color: #0f172a; }
 
-    .print-meta { display: none; margin: 0 0 12px; font-size: 12px; color: #475569; }
-
     .row { display: grid; gap: 12px; margin-bottom: 16px; }
     .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; min-width: 0; overflow: hidden; }
-    .card h3 { margin: 0 0 10px; font-size: 16px; }
-    .chart-box { position: relative; height: 280px; width: 100%; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: nowrap; }
+    .card-header h3 { margin: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-    .error-banner {
-      display: none; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
-      border: 1px solid #fca5a5; background: #fef2f2; color: #991b1b; font-size: 13px;
+    .collapse-btn {
+      padding: 5px 10px; font-size: 12px; border-radius: 7px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #0f172a; cursor: pointer;
     }
+    .collapse-btn:hover { background: #e2e8f0; }
+    .collapsible-body { margin-top: 12px; }
+    .card.collapsed .collapsible-body { display: none; }
+
+    .error-banner, .warn-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; margin-bottom: 14px; border-radius: 10px; font-size: 13px; flex-wrap: wrap;
+    }
+    .error-banner { border: 1px solid #fca5a5; background: #fef2f2; color: #991b1b; }
     .error-banner.show { display: flex; }
+    .warn-banner { border: 1px solid #fcd34d; background: #fffbeb; color: #92400e; }
+    .warn-banner.show { display: flex; }
+    .banner-actions { display: flex; gap: 8px; align-items: center; }
 
     .kpi-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
     .kpi-surgeries { background: #dcfce7; border-color: #86efac; color: #14532d; }
@@ -66,13 +74,57 @@
     .att-yellow { background: #fef9c3; border-color: #facc15; color: #713f12; }
     .att-red { background: #fee2e2; border-color: #f87171; color: #7f1d1d; }
 
+    .status-badge, .role-badge, .fair-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+      font-weight: 600; line-height: 1.35; white-space: nowrap; border: 1px solid transparent;
+    }
+    .status-attended { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .status-absent { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .status-excused { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+    .status-other { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+    .role-both { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+    .role-operated { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+    .role-prepared { background: #ffedd5; color: #c2410c; border-color: #fdba74; }
+    .fair-badge { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
+    .warn-pill { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+
+    .elig-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+    .elig-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #f8fafc; min-width: 0; }
+    .elig-box h4 { margin: 0 0 8px; font-size: 13px; color: #0f172a; }
+    .elig-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 9px; border-radius: 7px; background: #fff; border: 1px solid #e2e8f0;
+      margin-bottom: 6px; font-size: 13px;
+    }
+    .elig-item:last-child { margin-bottom: 0; }
+    .elig-meta-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 3px; }
+    .elig-reasons { font-size: 11px; color: #475569; }
+    .elig-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+    .elig-tag.ok { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .elig-tag.no { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+
+    .date-groups { display: flex; flex-direction: column; gap: 8px; }
+    .date-group { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; }
+    .date-group-toggle {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border: none; border-radius: 0; background: #f8fafc; color: #0f172a;
+      font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+    }
+    .date-group-toggle:hover { background: #f1f5f9; }
+    .date-group-meta { font-size: 12px; font-weight: 500; color: #475569; white-space: nowrap; }
+    .date-group-body { display: none; border-top: 1px solid #e2e8f0; }
+    .date-group.open .date-group-body { display: block; }
+    .chev { display: inline-block; transition: transform 0.15s ease; font-size: 12px; }
+    .date-group.open .chev { transform: rotate(90deg); }
+
     .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 13px; }
+    table { width: 100%; min-width: 780px; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
     tbody tr:last-child td { border-bottom: none; }
 
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: stretch; }
     .toolbar > * { flex: 1 1 155px; min-width: 0; }
+    .toolbar > #apiUrl { flex: 2.4 1 300px; }
     .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }
     .preset-label { font-size: 12px; font-weight: 600; color: #475569; margin-right: 2px; }
     .preset-btn { padding: 6px 10px; font-size: 12px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; cursor: pointer; }
@@ -83,31 +135,56 @@
     button:disabled { opacity: 0.65; cursor: not-allowed; }
     .secondary-btn { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
     .secondary-btn:hover:not(:disabled) { background: #cbd5e1; }
+    .mini-btn { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+
+    .submit-btn-blue {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      background: #0ea5e9; border-color: #0284c7; color: #fff; font-weight: 600;
+    }
+    .btn-spinner {
+      width: 14px; height: 14px; border: 2.2px solid rgba(255,255,255,0.35);
+      border-top-color: #fff; border-radius: 50%; animation: btnSpin 0.7s linear infinite;
+    }
+    @keyframes btnSpin { to { transform: rotate(360deg); } }
+
+    .roster-tools, .log-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .roster-tools { padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+    .roster-tools > input, .log-controls > input { flex: 1 1 220px; min-width: 0; }
+    .check-pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #334155;
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; cursor: pointer;
+    }
+    .log-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: #475569; }
     .field-box { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; min-width: 0; }
     .field-label { font-size: 11px; line-height: 1.1; color: #64748b; font-weight: 500; white-space: nowrap; }
     .field-box input, .field-box select { border: none; padding: 0; margin: 0; width: 100%; min-height: 22px; font-size: 13px; color: #0f172a; background: transparent; }
+    .roster-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 0.8fr) minmax(150px, 1.2fr); gap: 8px; margin: 8px 0; align-items: center; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; }
+    .roster-row.hidden-row { display: none; }
+    .roster-name { font-weight: 500; overflow-wrap: anywhere; }
 
-    .status-note { font-size: 12px; color: #475569; margin-bottom: 12px; }
-
-    @media (max-width: 900px) {
-      .kpis, .charts { grid-template-columns: 1fr; }
+    .modal-backdrop {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      padding: 20px; background: rgba(15, 23, 42, 0.48); z-index: 9999;
     }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      width: min(440px, 100%); background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+      padding: 20px; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+    }
+    .modal-card h3 { margin: 0 0 6px; font-size: 18px; }
+    .modal-sub { margin: 0 0 14px; font-size: 12px; color: #64748b; }
+    .modal-grid { display: grid; gap: 10px; margin-bottom: 14px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .elig-grid { grid-template-columns: 1fr; } }
     @media (max-width: 640px) {
+      #caseLogCard .card-header { flex-wrap: wrap; }
+      #caseLogCard .card-actions { width: 100%; justify-content: flex-start; }
       body { margin: 12px; }
-    }
-
-    @media print {
-      @page { size: auto; margin: 12mm; }
-      body { margin: 0; background: #fff; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .nav-links, .toolbar, .preset-bar, .error-banner, .status-note { display: none !important; }
-      .print-meta { display: block; }
-      .row { gap: 10px; margin-bottom: 12px; }
-      .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .chart-box { height: 220px; }
-      .card { break-inside: avoid; page-break-inside: avoid; border-color: #cbd5e1; }
-      .table-wrap { overflow: visible; }
-      table { min-width: 0; }
+      .kpis { grid-template-columns: 1fr; }
+      .roster-row { grid-template-columns: 1fr 1fr; }
+      .roster-name { grid-column: 1 / -1; }
     }
   </style>
 </head>
@@ -118,20 +195,120 @@
         <img id="pageLogoImg" class="page-logo" src="./icon.png" alt="Logo" onerror="document.getElementById('pageLogoWrap').classList.add('is-fallback')" />
         <svg class="page-logo-fallback" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><path d="M12 3v18M3 12h18" /></svg>
       </div>
-      <h2>Surgical Statistics &amp; Charts</h2>
+      <h2>Surgical Attendance &amp; Case Analytics</h2>
     </div>
     <nav class="nav-links" aria-label="Primary">
-      <a class="nav-link" href="./index.html">Operations &amp; Log</a>
-      <a class="nav-link active" href="./stats.html">Statistics &amp; Charts</a>
-      <button type="button" class="nav-link" onclick="printStatsReport()">Print / Save PDF</button>
+      <a class="nav-link active" href="./index.html">Operations &amp; Log</a>
+      <a class="nav-link" href="./stats.html">Statistics &amp; Charts</a>
     </nav>
   </div>
 
   <div id="errorBanner" class="error-banner" role="alert">
     <span id="errorBannerText"></span>
-    <button type="button" class="secondary-btn" onclick="hideErrorBanner()">Dismiss</button>
+    <div class="banner-actions">
+      <button type="button" class="collapse-btn" onclick="hideErrorBanner()">Dismiss</button>
+    </div>
   </div>
 
+  <div id="warnBanner" class="warn-banner" role="status">
+    <span id="warnBannerText"></span>
+    <div class="banner-actions">
+      <button type="button" class="collapse-btn" onclick="toggleReviewFilter()">Filter Needs Review</button>
+      <button type="button" class="collapse-btn" onclick="hideWarnBanner()">Dismiss</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <input id="apiUrl" placeholder="Paste Apps Script /exec URL" />
+    <input id="apiToken" placeholder="Optional token" />
+    <button type="button" onclick="saveConfigAndLoad()">Connect &amp; Refresh</button>
+  </div>
+
+  <!-- Eligible Residents (with Fairness Badges) -->
+  <div class="card collapsed" id="eligibleCard" style="margin-bottom: 16px;">
+    <div class="card-header">
+      <h3>Eligible Residents for Next Surgery</h3>
+      <div class="card-actions">
+        <button type="button" class="collapse-btn" id="eligibleToggle" onclick="toggleCard('eligibleCard', 'eligibleToggle')">Expand</button>
+      </div>
+    </div>
+    <div class="collapsible-body">
+      <div class="toolbar" style="margin-bottom: 10px;">
+        <input id="eligibilityProcedureInput" list="procedureList" placeholder="Type or select next surgery name (e.g. Lt. ZMC)" oninput="renderEligibilitySection()" />
+        <label class="check-pill"><input id="ruleExcludeAbsent" type="checkbox" checked onchange="renderEligibilitySection()" /> Exclude last Absent</label>
+        <label class="check-pill"><input id="ruleExcludeExcused" type="checkbox" onchange="renderEligibilitySection()" /> Exclude last Excused</label>
+        <label class="field-box" style="flex: 0 0 155px;">
+          <span class="field-label">Cooldown (same proc)</span>
+          <input id="ruleCooldownCases" type="number" min="0" max="20" value="2" oninput="renderEligibilitySection()" />
+        </label>
+        <label class="field-box" style="flex: 0 0 140px;">
+          <span class="field-label">Min attendance %</span>
+          <input id="ruleMinAtt" type="number" min="0" max="100" value="0" oninput="renderEligibilitySection()" />
+        </label>
+      </div>
+      <div class="elig-grid">
+        <div class="elig-box">
+          <h4>Eligible (<span id="eligibleCount">0</span>)</h4>
+          <div id="eligibleList"></div>
+        </div>
+        <div class="elig-box">
+          <h4>Excluded / Ineligible (<span id="ineligibleCount">0</span>)</h4>
+          <div id="ineligibleList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log New Surgery -->
+  <div class="card collapsed" id="logSurgeryCard" style="margin-bottom: 16px;">
+    <div class="card-header">
+      <h3>Log New Surgery</h3>
+      <div class="card-actions">
+        <button type="button" class="collapse-btn" id="logSurgeryToggle" onclick="toggleCard('logSurgeryCard', 'logSurgeryToggle')">Expand</button>
+      </div>
+    </div>
+    <div class="collapsible-body">
+      <div class="toolbar">
+        <label class="field-box" for="newDate">
+          <span class="field-label">Surgery date</span>
+          <input id="newDate" type="date" onchange="saveDraft()" />
+        </label>
+        <div class="procedure-picker" style="display:flex;flex-wrap:wrap;gap:8px;flex:2 1 320px;">
+          <select id="procedurePreset" onchange="onProcedurePresetChange()">
+            <option value="">Previous procedures (optional)</option>
+            <option value="__NEW__">+ Enter new procedure name...</option>
+          </select>
+          <input id="newProcedure" list="procedureList" placeholder="Select previous or type new procedure" oninput="onNewProcedureInput(); saveDraft(); syncEligibilityFromNewProcedure();" />
+          <datalist id="procedureList"></datalist>
+        </div>
+        <label class="field-box" for="newProf">
+          <span class="field-label">Case Prof / Supervisor</span>
+          <select id="newProf" onchange="saveDraft()">
+            <option value="">Select Prof / Supervisor</option>
+          </select>
+        </label>
+        <label class="field-box" for="newPatientFileNo">
+          <span class="field-label">Patient file # (optional)</span>
+          <input id="newPatientFileNo" type="text" placeholder="MRN / File No" oninput="saveDraft()" />
+        </label>
+        <button type="button" class="secondary-btn" onclick="copyLastProcedure()">Copy Last Procedure</button>
+        <button type="button" class="secondary-btn" onclick="clearDraft()">Clear Draft</button>
+        <button id="submitCaseBtn" class="submit-btn-blue" type="button" onclick="submitCase()">
+          <span id="submitBtnSpinner" class="btn-spinner" hidden aria-hidden="true"></span>
+          <span id="submitBtnLabel">Submit Case</span>
+        </button>
+        <span id="submitStatus"></span>
+      </div>
+      <div class="roster-tools">
+        <input id="rosterSearch" type="search" placeholder="Filter doctors..." oninput="filterRosterRows()" />
+        <button type="button" class="secondary-btn" onclick="markAllRosterAttended()">Mark All Attended</button>
+        <button type="button" class="secondary-btn" onclick="clearAllRosterRoles()">Clear All Roles</button>
+      </div>
+      <div id="rosterForm"></div>
+    </div>
+  </div>
+
+  <!-- Filters + Date Presets -->
   <div class="toolbar">
     <select id="doctorFilter" onchange="loadDashboard()"><option value="">All Doctors</option></select>
     <select id="procedureFilter" onchange="loadDashboard()"><option value="">All Procedures</option></select>
@@ -140,7 +317,6 @@
     <label class="field-box" for="endDate"><span class="field-label">End date (to)</span><input id="endDate" type="date" onchange="loadDashboard()" /></label>
     <button type="button" class="secondary-btn" onclick="resetDateRange()">Reset Dates</button>
     <button type="button" class="secondary-btn" onclick="resetAllFilters()">Reset All Filters</button>
-    <button type="button" onclick="loadDashboard()">Refresh</button>
   </div>
   <div class="preset-bar">
     <span class="preset-label">Presets:</span>
@@ -148,9 +324,6 @@
     <button type="button" class="preset-btn" onclick="applyDatePreset('month')">This Month</button>
     <button type="button" class="preset-btn" onclick="applyDatePreset('30d')">Last 30 Days</button>
   </div>
-
-  <div id="printMeta" class="print-meta"></div>
-  <div id="statusNote" class="status-note">Loading cached or live statistics...</div>
 
   <!-- KPIs -->
   <div class="row kpis">
@@ -160,83 +333,130 @@
     <div class="card kpi-prepared"><div>Prepared Cases</div><div class="kpi-val" id="kpiPrepared">-</div></div>
   </div>
 
-  <!-- Charts -->
-  <div class="row charts">
-    <div class="card">
-      <h3>Weighted Attendance % by Resident</h3>
-      <div class="chart-box"><canvas id="attendanceChart"></canvas></div>
+  <!-- Case Log -->
+  <div class="card" id="caseLogCard">
+    <div class="card-header">
+      <h3>Case Log</h3>
+      <div class="card-actions">
+        <button type="button" class="collapse-btn" onclick="exportCaseLogCsv()">Export CSV</button>
+        <button type="button" class="collapse-btn" onclick="setAllDateGroups(true)">Expand all dates</button>
+        <button type="button" class="collapse-btn" onclick="setAllDateGroups(false)">Collapse all dates</button>
+      </div>
     </div>
-    <div class="card">
-      <h3>Operated vs Prepared Cases by Resident</h3>
-      <div class="chart-box"><canvas id="rolesChart"></canvas></div>
-    </div>
-    <div class="card">
-      <h3>Cases Supervised by Prof</h3>
-      <div class="chart-box"><canvas id="profChart"></canvas></div>
-    </div>
-    <div class="card">
-      <h3>Surgeries by Procedure</h3>
-      <div class="chart-box"><canvas id="procedureChart"></canvas></div>
-    </div>
-  </div>
-
-  <!-- Leaderboard -->
-  <div class="card" style="margin-bottom: 16px;">
-    <h3>Resident Leaderboard</h3>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>Doctor</th><th>Weighted Attendance %</th><th>Attended</th><th>Eligible</th><th>Operated</th><th>Prepared</th></tr>
-        </thead>
-        <tbody id="leaderboardBody"></tbody>
-      </table>
+    <div class="collapsible-body">
+      <div class="log-controls">
+        <input id="caseLogSearch" type="search" placeholder="Search case #, MRN, Prof, doctor, procedure, status, or role..." oninput="resetLogLimitAndRender()" />
+        <label class="check-pill"><input id="filterOperatedOnly" type="checkbox" onchange="resetLogLimitAndRender()" /> Operated</label>
+        <label class="check-pill"><input id="filterNeedsReview" type="checkbox" onchange="resetLogLimitAndRender()" /> Needs Review</label>
+      </div>
+      <div id="caseLogGroups" class="date-groups"></div>
+      <div class="log-footer">
+        <span id="caseLogCount"></span>
+        <button id="loadMoreLogsBtn" type="button" class="secondary-btn" onclick="loadMoreLogs()">Load more rows</button>
+      </div>
     </div>
   </div>
 
-  <!-- Prof Summary -->
-  <div class="card">
-    <h3>Cases by Prof / Supervisor</h3>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>Prof / Supervisor</th><th>Unique Cases</th></tr>
-        </thead>
-        <tbody id="profSummaryBody"></tbody>
-      </table>
+  <!-- Inline Edit Modal -->
+  <div id="editModal" class="modal-backdrop" onclick="closeEditModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <h3>Quick Edit Entry</h3>
+      <p id="editModalMeta" class="modal-sub"></p>
+      <div class="modal-grid">
+        <label class="field-box">
+          <span class="field-label">Status</span>
+          <select id="editStatusSelect">
+            <option value="Attended">Attended</option>
+            <option value="Absent">Absent</option>
+            <option value="Excused">Excused</option>
+          </select>
+        </label>
+        <label class="field-box">
+          <span class="field-label">Role</span>
+          <select id="editRoleSelect">
+            <option value="">(No role)</option>
+            <option value="Prepared + Operated">Prepared + Operated</option>
+            <option value="Operated (Cover / Reassigned)">Operated (Cover / Reassigned)</option>
+            <option value="Prepared Only (Did Not Operate)">Prepared Only (Did Not Operate)</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" onclick="closeEditModal()">Cancel</button>
+        <button type="button" onclick="saveInlineEdit()">Save Changes</button>
+      </div>
     </div>
   </div>
 
   <script>
+    const DRAFT_KEY = 'omfs_surgery_draft_v1';
     const CACHE_KEY = 'omfs_dashboard_cache_v1';
+    const LOG_PAGE_SIZE = 300;
     const IS_GITHUB_PAGES = location.hostname.endsWith('github.io');
 
+    const apiUrlEl = document.getElementById('apiUrl');
+    const apiTokenEl = document.getElementById('apiToken');
+    const newDateEl = document.getElementById('newDate');
+    const newProfEl = document.getElementById('newProf');
+    apiUrlEl.value = localStorage.getItem('omfs_api_url') || '';
+    apiTokenEl.value = localStorage.getItem('omfs_api_token') || '';
+
+    let rosterDoctors = [];
+    let knownProcedures = [];
+    let knownProfs = [];
     let latestLeaderboard = [];
-    let latestProfSummary = [];
-    const charts = {};
+    let allLogRows = [];
+    let reviewKeys = new Set();
+    let logLimit = LOG_PAGE_SIZE;
+    let lastProcedure = localStorage.getItem('omfs_last_procedure') || '';
+    let pendingClientRequestId = null;
+    let isSubmittingCase = false;
+    let activeEditRow = null;
+    const expandedDates = new Set();
 
-    function getApiUrl() { return (localStorage.getItem('omfs_api_url') || '').trim(); }
-    function getApiToken() { return (localStorage.getItem('omfs_api_token') || '').trim(); }
-    function getProf(r) { return String(r?.prof ?? r?.Prof ?? r?.supervisor ?? r?.Supervisor ?? '').trim(); }
-
-    function escapeHtml(s) {
-      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    function getRowKey(r) {
+      return `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}::${r.date || ''}::${r.procedure || ''}`;
     }
 
-    function showErrorBanner(m) {
-      document.getElementById('errorBannerText').textContent = m;
-      document.getElementById('errorBanner').classList.add('show');
-    }
-    function hideErrorBanner() { document.getElementById('errorBanner').classList.remove('show'); }
-
-    function toIso(d) {
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    function getProf(r) {
+      return String(r?.prof ?? r?.Prof ?? r?.supervisor ?? r?.Supervisor ?? '').trim();
     }
 
-    function parseAnyDateToIso(val) {
-      const s = String(val || '').trim();
-      const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-      if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
-      return s.slice(0, 10);
+    function computeDataQuality(rows) {
+      const keyCounts = new Map();
+      rows.forEach((r) => {
+        const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
+        if (k !== '::') keyCounts.set(k, (keyCounts.get(k) || 0) + 1);
+      });
+
+      const flagged = new Set();
+      let dupes = 0;
+
+      rows.forEach((r) => {
+        const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
+        const isDup = k !== '::' && keyCounts.get(k) > 1;
+        if (isDup) {
+          flagged.add(getRowKey(r));
+          dupes += 1;
+        }
+      });
+
+      reviewKeys = flagged;
+      const banner = document.getElementById('warnBanner');
+      if (flagged.size > 0) {
+        document.getElementById('warnBannerText').textContent =
+          `Data quality check: ${dupes} duplicate key row(s).`;
+        banner.classList.add('show');
+      } else {
+        banner.classList.remove('show');
+      }
+    }
+
+    function hideWarnBanner() { document.getElementById('warnBanner').classList.remove('show'); }
+    function toggleReviewFilter() {
+      const cb = document.getElementById('filterNeedsReview');
+      cb.checked = !cb.checked;
+      resetLogLimitAndRender();
     }
 
     function applyDatePreset(preset) {
@@ -261,124 +481,245 @@
       loadDashboard();
     }
 
-    function resetDateRange() {
-      document.getElementById('startDate').value = '';
-      document.getElementById('endDate').value = '';
-      loadDashboard();
+    function toIso(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
-    function resetAllFilters() {
-      ['doctorFilter', 'procedureFilter', 'profFilter', 'startDate', 'endDate'].forEach((id) => {
-        document.getElementById(id).value = '';
-      });
-      loadDashboard();
+    function getStatusBadgeHtml(status) {
+      const raw = String(status || '').trim();
+      if (!raw) return '';
+      const k = raw.toLowerCase();
+      const cls = k.startsWith('attend') ? 'status-attended' : k.startsWith('absent') ? 'status-absent' : k.startsWith('excus') ? 'status-excused' : 'status-other';
+      return `<span class="status-badge ${cls}">${escapeHtml(raw)}</span>`;
     }
 
-    function fillSelect(id, items, cur, placeholder) {
-      const el = document.getElementById(id);
-      el.innerHTML = `<option value="">${placeholder}</option>` +
-        (items || []).map((x) => `<option value="${escapeHtml(x)}" ${x === cur ? 'selected' : ''}>${escapeHtml(x)}</option>`).join('');
+    function getRoleBadgeHtml(role) {
+      const raw = String(role || '').trim();
+      if (!raw) return '<span class="status-badge warn-pill">No data</span>';
+      const k = raw.toLowerCase();
+      const cls = (k.includes('prepared') && k.includes('operated')) ? 'role-both' : k.includes('operat') ? 'role-operated' : k.includes('prepar') ? 'role-prepared' : 'status-other';
+      return `<span class="role-badge ${cls}">${escapeHtml(raw)}</span>`;
     }
 
-    function updateAttendanceCardColor(pct) {
-      const c = document.getElementById('kpiAttendanceCard');
-      c.classList.remove('att-green', 'att-orange', 'att-yellow', 'att-red');
-      const v = Number(pct);
-      if (!isNaN(v)) {
-        c.classList.add(v > 75 ? 'att-green' : v >= 50 ? 'att-orange' : v >= 25 ? 'att-yellow' : 'att-red');
-      }
-    }
+    function evaluateEligibilityForProcedure(procedureName) {
+      const targetProc = String(procedureName || '').trim().toLowerCase();
+      const excludeAbsent = document.getElementById('ruleExcludeAbsent')?.checked ?? true;
+      const excludeExcused = document.getElementById('ruleExcludeExcused')?.checked ?? false;
+      const cooldownCases = Math.max(0, Number(document.getElementById('ruleCooldownCases')?.value || 0));
+      const minAtt = Math.max(0, Math.min(100, Number(document.getElementById('ruleMinAtt')?.value || 0)));
+      const nowMs = Date.now();
 
-    function computeAnalyticsFromRows(rows) {
-      const uniqueCases = new Set(rows.map((r) => r.caseNo || r.submissionId).filter(Boolean));
-      const eligibleRows = rows.filter((r) => {
-        const s = String(r.status || '').toLowerCase();
-        return s && s !== 'not assigned' && !s.startsWith('excused');
-      });
-      const attendedEligible = eligibleRows.filter((r) => String(r.status || '').toLowerCase() === 'attended');
+      const statsByDoc = new Map((latestLeaderboard || []).map((d) => [d.doctor, d]));
+      const docsSet = new Set(rosterDoctors || []);
+      (allLogRows || []).forEach((r) => { if (r.doctor) docsSet.add(r.doctor); });
 
-      const byDoc = new Map();
-      const byProfCases = new Map();
+      const eligible = [];
+      const ineligible = [];
 
-      rows.forEach((r) => {
-        const doc = String(r.doctor || '').trim();
-        if (doc) {
-          if (!byDoc.has(doc)) byDoc.set(doc, { doctor: doc, attended: 0, eligible: 0, operated: 0, prepared: 0 });
-          const e = byDoc.get(doc);
-          const s = String(r.status || '').toLowerCase();
-          if (s && s !== 'not assigned' && !s.startsWith('excused')) {
-            e.eligible += 1;
-            if (s === 'attended') e.attended += 1;
+      Array.from(docsSet).sort((a, b) => a.localeCompare(b)).forEach((doc) => {
+        const docRows = (allLogRows || [])
+          .filter((r) => r.doctor === doc)
+          .slice()
+          .sort((a, b) => parseAnyDateToIso(b.date).localeCompare(parseAnyDateToIso(a.date)));
+
+        const latestStatus = String(docRows[0]?.status ?? docRows[0]?.Status ?? '').trim().toLowerCase();
+        const stat = statsByDoc.get(doc) || { weightedAttendancePct: 0, operated: 0, prepared: 0 };
+        const lastOpRow = docRows.find((r) => /operat/i.test(String(r.role ?? r.Role ?? '')));
+        const lastOpIso = lastOpRow ? parseAnyDateToIso(lastOpRow.date) : '';
+        const daysSinceOp = lastOpIso ? Math.max(0, Math.floor((nowMs - new Date(`${lastOpIso}T00:00:00`).getTime()) / 86400000)) : null;
+
+        const reasons = [];
+        let isEligible = true;
+        if (excludeAbsent && latestStatus === 'absent') { isEligible = false; reasons.push('Last: Absent'); }
+        if (excludeExcused && latestStatus.startsWith('excused')) { isEligible = false; reasons.push('Last: Excused'); }
+        if (minAtt > 0 && Number(stat.weightedAttendancePct || 0) < minAtt) { isEligible = false; reasons.push(`Att ${stat.weightedAttendancePct}% < ${minAtt}%`); }
+        if (targetProc && cooldownCases > 0) {
+          const sameProc = docRows.filter((r) => String(r.procedure || '').trim().toLowerCase() === targetProc);
+          const recentIds = [];
+          const opIds = new Set();
+          for (const r of sameProc) {
+            const k = r.caseNo || r.submissionId || `${r.date}|${r.procedure}`;
+            if (!recentIds.includes(k)) { if (recentIds.length >= cooldownCases) break; recentIds.push(k); }
+            if (/operat/i.test(r.role ?? r.Role ?? '')) opIds.add(k);
           }
-          if (/operat/i.test(r.role || '')) e.operated += 1;
-          if (/prepar/i.test(r.role || '')) e.prepared += 1;
+          if (opIds.size > 0) { isEligible = false; reasons.push(`Operated in last ${cooldownCases} case(s)`); }
         }
 
-        const prof = getProf(r);
-        const caseKey = String(r.caseNo || r.submissionId || `${r.date}::${r.procedure}`).trim();
-        if (prof && caseKey) {
-          if (!byProfCases.has(prof)) byProfCases.set(prof, new Set());
-          byProfCases.get(prof).add(caseKey);
-        }
+        const item = { doctor: doc, att: stat.weightedAttendancePct ?? 0, op: stat.operated ?? 0, daysSinceOp, reasons };
+        (isEligible ? eligible : ineligible).push(item);
       });
 
-      const leaderboard = Array.from(byDoc.values())
-        .map((d) => ({ ...d, weightedAttendancePct: d.eligible ? Number(((d.attended / d.eligible) * 100).toFixed(2)) : 0 }))
-        .sort((a, b) => b.weightedAttendancePct - a.weightedAttendancePct || a.doctor.localeCompare(b.doctor));
-
-      const profSummary = Array.from(byProfCases.entries())
-        .map(([prof, set]) => ({ prof, cases: set.size }))
-        .sort((a, b) => b.cases - a.cases || a.prof.localeCompare(b.prof));
-
-      return {
-        summary: {
-          totalSurgeries: uniqueCases.size,
-          weightedAttendancePct: eligibleRows.length ? Number(((attendedEligible.length / eligibleRows.length) * 100).toFixed(2)) : 0,
-          operatedCases: rows.filter((r) => /operat/i.test(r.role || '')).length,
-          preparedCases: rows.filter((r) => /prepar/i.test(r.role || '')).length,
-        },
-        leaderboard,
-        profSummary,
-        doctors: Array.from(byDoc.keys()).sort((a, b) => a.localeCompare(b)),
-        procedures: Array.from(new Set(rows.map((r) => String(r.procedure || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
-        profs: Array.from(byProfCases.keys()).sort((a, b) => a.localeCompare(b)),
-      };
+      eligible.sort((a, b) => (a.op - b.op) || ((b.daysSinceOp ?? 9999) - (a.daysSinceOp ?? 9999)) || a.doctor.localeCompare(b.doctor));
+      return { eligible, ineligible };
     }
 
-    function renderBarChart(canvasId, type, labels, datasets, extraOptions = {}) {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas || typeof Chart === 'undefined') return;
-      if (charts[canvasId]) charts[canvasId].destroy();
+    function renderEligibilitySection() {
+      const input = document.getElementById('eligibilityProcedureInput');
+      const proc = (input?.value || '').trim() || (document.getElementById('newProcedure')?.value || '').trim();
+      const { eligible, ineligible } = evaluateEligibilityForProcedure(proc);
+      document.getElementById('eligibleCount').textContent = eligible.length;
+      document.getElementById('ineligibleCount').textContent = ineligible.length;
 
-      charts[canvasId] = new Chart(canvas, {
-        type,
-        data: { labels, datasets },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom' } },
-          scales: {
-            x: { ticks: { maxRotation: 35, minRotation: 0 } },
-            y: { beginAtZero: true },
-          },
-          ...extraOptions,
-        },
+      document.getElementById('eligibleList').innerHTML = eligible.length ? eligible.map((d) => `
+        <div class="elig-item">
+          <div>
+            <div><strong>${escapeHtml(d.doctor)}</strong></div>
+            <div class="elig-meta-row">
+              <span class="elig-reasons">Att ${d.att}% · Op ${d.op}</span>
+              <span class="fair-badge">${d.daysSinceOp === null ? 'Never operated' : `${d.daysSinceOp}d since op`}</span>
+            </div>
+          </div>
+          <span class="elig-tag ok">Eligible</span>
+        </div>
+      `).join('') : '<div class="elig-reasons">No residents meet the current rules.</div>';
+
+      document.getElementById('ineligibleList').innerHTML = ineligible.length ? ineligible.map((d) => `
+        <div class="elig-item">
+          <div>
+            <div><strong>${escapeHtml(d.doctor)}</strong></div>
+            <div class="elig-reasons">${escapeHtml(d.reasons.join(' · '))}</div>
+          </div>
+          <span class="elig-tag no">Excluded</span>
+        </div>
+      `).join('') : '<div class="elig-reasons">Everyone is eligible.</div>';
+    }
+
+    function openEditModal(idx) {
+      const r = allLogRows[idx];
+      if (!r) return;
+      activeEditRow = r;
+      document.getElementById('editModalMeta').textContent = `${r.doctor || ''} · ${r.procedure || ''} · ${r.date || ''} · Case ${r.caseNo || ''}`;
+      document.getElementById('editStatusSelect').value = r.status || 'Attended';
+      document.getElementById('editRoleSelect').value = r.role || '';
+      document.getElementById('editModal').classList.add('show');
+    }
+
+    function closeEditModal() {
+      activeEditRow = null;
+      document.getElementById('editModal').classList.remove('show');
+    }
+
+    async function saveInlineEdit() {
+      if (!activeEditRow) return;
+      const newStatus = document.getElementById('editStatusSelect').value;
+      const newRole = document.getElementById('editRoleSelect').value;
+      activeEditRow.status = newStatus;
+      activeEditRow.role = newRole;
+
+      try {
+        const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+        if (cached && Array.isArray(cached.rows)) {
+          const target = cached.rows.find((x) => getRowKey(x) === getRowKey(activeEditRow));
+          if (target) { target.status = newStatus; target.role = newRole; }
+          localStorage.setItem(CACHE_KEY, JSON.stringify(cached));
+        }
+      } catch (_) {}
+
+      const apiUrl = apiUrlEl.value.trim();
+      if (apiUrl) {
+        try {
+          await fetch(apiUrl, {
+            method: 'POST',
+            mode: IS_GITHUB_PAGES ? 'no-cors' : 'cors',
+            body: JSON.stringify({
+              action: 'updateRow',
+              token: apiTokenEl.value.trim(),
+              caseNo: activeEditRow.caseNo || '',
+              submissionId: activeEditRow.submissionId || '',
+              doctor: activeEditRow.doctor || '',
+              date: activeEditRow.date || '',
+              status: newStatus,
+              role: newRole,
+            }),
+          });
+        } catch (_) {}
+      }
+
+      closeEditModal();
+      computeDataQuality(allLogRows);
+      renderCaseLogGroups();
+      renderEligibilitySection();
+    }
+
+    function getFilteredLogRows() {
+      const q = (document.getElementById('caseLogSearch').value || '').trim().toLowerCase();
+      const operatedOnly = Boolean(document.getElementById('filterOperatedOnly')?.checked);
+      const needsReviewOnly = Boolean(document.getElementById('filterNeedsReview')?.checked);
+      return allLogRows.filter((r) => {
+        const roleVal = String(r.role ?? r.Role ?? '');
+        const profVal = getProf(r);
+        if (operatedOnly && !/operat/i.test(roleVal)) return false;
+        if (needsReviewOnly && !reviewKeys.has(getRowKey(r))) return false;
+        if (!q) return true;
+        return `${r.caseNo || ''} ${r.patientFileNo || ''} ${profVal} ${r.date || ''} ${r.procedure || ''} ${r.doctor || ''} ${r.status || ''} ${roleVal}`.toLowerCase().includes(q);
       });
+    }
+
+    function renderCaseLogGroups() {
+      const filtered = getFilteredLogRows();
+      const visible = filtered.slice(0, logLimit);
+      const container = document.getElementById('caseLogGroups');
+      document.getElementById('caseLogCount').textContent = `Showing ${visible.length} of ${filtered.length} rows`;
+      document.getElementById('loadMoreLogsBtn').style.display = visible.length < filtered.length ? 'inline-block' : 'none';
+
+      const grouped = groupRowsByDate(visible);
+      if (!grouped.length) {
+        container.innerHTML = '<div style="color:#64748b;font-size:13px;">No matching cases found.</div>';
+        return;
+      }
+      container.innerHTML = grouped.map(([date, dateRows]) => {
+        const isOpen = expandedDates.has(date);
+        const procCount = new Set(dateRows.map((x) => x.procedure).filter(Boolean)).size;
+        return `
+          <div class="date-group ${isOpen ? 'open' : ''}">
+            <button type="button" class="date-group-toggle" onclick="toggleDateGroup('${escapeJs(date)}')">
+              <span><span class="chev">▶</span> ${escapeHtml(date)}</span>
+              <span class="date-group-meta">${procCount} proc · ${dateRows.length} rows</span>
+            </button>
+            <div class="date-group-body"><div class="table-wrap"><table>
+              <thead><tr><th>Case #</th><th>Patient File No</th><th>Date</th><th>Procedure</th><th>Prof</th><th>Doctor</th><th>Status</th><th>Role</th><th>Edit</th></tr></thead>
+              <tbody>
+                ${dateRows.map((r) => {
+                  const idx = allLogRows.indexOf(r);
+                  const flagged = reviewKeys.has(getRowKey(r));
+                  return `
+                    <tr style="${flagged ? 'background:#fffbeb;' : ''}">
+                      <td>${escapeHtml(r.caseNo || '')}</td>
+                      <td>${escapeHtml(r.patientFileNo || '')}</td>
+                      <td>${escapeHtml(r.date || '')}</td>
+                      <td>${escapeHtml(r.procedure || '')}</td>
+                      <td>${escapeHtml(getProf(r))}</td>
+                      <td>${escapeHtml(r.doctor || '')}</td>
+                      <td>${getStatusBadgeHtml(r.status ?? r.Status ?? '')}</td>
+                      <td>${getRoleBadgeHtml(r.role ?? r.Role ?? '')}</td>
+                      <td><button type="button" class="secondary-btn mini-btn" onclick="openEditModal(${idx})">Edit</button></td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table></div></div>
+          </div>`;
+      }).join('');
     }
 
     function applyDashboardData(data) {
-      let rows = Array.isArray(data?.rows) ? data.rows : [];
+      let rows = (data && Array.isArray(data.rows)) ? data.rows : [];
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ...data, cachedAt: Date.now() })); } catch (_) {}
+
       const docFilter = document.getElementById('doctorFilter').value;
       const procFilter = document.getElementById('procedureFilter').value;
       const profFilter = document.getElementById('profFilter').value;
       const startIso = document.getElementById('startDate').value;
       const endIso = document.getElementById('endDate').value;
 
-      const allComp = computeAnalyticsFromRows(rows);
-      fillSelect('doctorFilter', data?.doctors?.length ? data.doctors : allComp.doctors, docFilter, 'All Doctors');
-      fillSelect('procedureFilter', data?.procedures?.length ? data.procedures : allComp.procedures, procFilter, 'All Procedures');
-      const profList = Array.isArray(data?.profs) && data.profs.length ? data.profs : allComp.profs;
+      const computedAll = computeAnalyticsFromRows(rows);
+      fillSelect('doctorFilter', (data?.doctors?.length ? data.doctors : computedAll.doctors), docFilter, 'All Doctors');
+      fillSelect('procedureFilter', (data?.procedures?.length ? data.procedures : computedAll.procedures), procFilter, 'All Procedures');
+      const profList = Array.isArray(data?.profs)
+        ? Array.from(new Set(data.profs.map((p) => String(p || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b))
+        : computedAll.profs;
       fillSelect('profFilter', profList, profFilter, 'All Profs');
+      syncProcedureOptions(data?.procedures?.length ? data.procedures : computedAll.procedures);
+      syncProfOptions(profList);
 
       if (docFilter || procFilter || profFilter || startIso || endIso) {
         rows = rows.filter((r) => {
@@ -392,140 +733,195 @@
         });
       }
 
-      const filteredComp = computeAnalyticsFromRows(rows);
-      const hasFilters = Boolean(docFilter || procFilter || profFilter || startIso || endIso);
+      const computedFiltered = computeAnalyticsFromRows(rows);
+      const summary = (data?.summary && !(docFilter || procFilter || profFilter || startIso || endIso)) ? data.summary : computedFiltered.summary;
+      document.getElementById('kpiSurgeries').textContent = summary.totalSurgeries;
+      document.getElementById('kpiAttendance').textContent = `${summary.weightedAttendancePct}%`;
+      updateAttendanceCardColor(summary.weightedAttendancePct);
+      document.getElementById('kpiOperated').textContent = summary.operatedCases;
+      document.getElementById('kpiPrepared').textContent = summary.preparedCases;
 
-      const summary = (!hasFilters && data?.summary) ? data.summary : filteredComp.summary;
-      document.getElementById('kpiSurgeries').textContent = summary.totalSurgeries ?? 0;
-      document.getElementById('kpiAttendance').textContent = `${summary.weightedAttendancePct ?? 0}%`;
-      updateAttendanceCardColor(summary.weightedAttendancePct ?? 0);
-      document.getElementById('kpiOperated').textContent = summary.operatedCases ?? 0;
-      document.getElementById('kpiPrepared').textContent = summary.preparedCases ?? 0;
+      latestLeaderboard = (data?.leaderboard?.length && !(docFilter || procFilter || profFilter || startIso || endIso)) ? data.leaderboard : computedFiltered.leaderboard;
+      allLogRows = rows;
+      computeDataQuality(allLogRows);
+      logLimit = LOG_PAGE_SIZE;
+      if (!lastProcedure && allLogRows.length) lastProcedure = allLogRows[0].procedure || '';
+      renderCaseLogGroups();
+      renderEligibilitySection();
+    }
 
-      latestLeaderboard = (!hasFilters && Array.isArray(data?.leaderboard) && data.leaderboard.length)
-        ? data.leaderboard
-        : filteredComp.leaderboard;
-      latestProfSummary = (!hasFilters && Array.isArray(data?.profSummary) && data.profSummary.length)
-        ? data.profSummary
-        : filteredComp.profSummary;
+    function exportCaseLogCsv() {
+      const rows = getFilteredLogRows();
+      const lines = [['Case #', 'Patient File No', 'Date', 'Procedure', 'Prof', 'Doctor', 'Status', 'Role'].join(',')];
+      rows.forEach((r) => lines.push([r.caseNo, r.patientFileNo, r.date, r.procedure, getProf(r), r.doctor, r.status, r.role].map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')));
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'omfs_case_log.csv';
+      a.click();
+    }
 
-      document.getElementById('leaderboardBody').innerHTML = latestLeaderboard.length
-        ? latestLeaderboard.map((d) => `
-          <tr>
-            <td><strong>${escapeHtml(d.doctor)}</strong></td>
-            <td>${escapeHtml(d.weightedAttendancePct)}%</td>
-            <td>${escapeHtml(d.attended)}</td>
-            <td>${escapeHtml(d.eligible)}</td>
-            <td>${escapeHtml(d.operated)}</td>
-            <td>${escapeHtml(d.prepared)}</td>
-          </tr>
-        `).join('')
-        : '<tr><td colspan="6" style="color:#64748b;">No leaderboard data for this selection.</td></tr>';
-
-      document.getElementById('profSummaryBody').innerHTML = latestProfSummary.length
-        ? latestProfSummary.map((p) => `
-          <tr>
-            <td><strong>${escapeHtml(p.prof)}</strong></td>
-            <td>${escapeHtml(p.cases)}</td>
-          </tr>
-        `).join('')
-        : '<tr><td colspan="2" style="color:#64748b;">No Prof summary data for this selection.</td></tr>';
-
-      const docLabels = latestLeaderboard.map((d) => d.doctor);
-      renderBarChart('attendanceChart', 'bar', docLabels, [{
-        label: 'Weighted Attendance %',
-        data: latestLeaderboard.map((d) => Number(d.weightedAttendancePct || 0)),
-        backgroundColor: '#0ea5e9',
-      }], { scales: { x: { ticks: { maxRotation: 35 } }, y: { beginAtZero: true, max: 100 } } });
-
-      renderBarChart('rolesChart', 'bar', docLabels, [
-        { label: 'Operated', data: latestLeaderboard.map((d) => Number(d.operated || 0)), backgroundColor: '#7c3aed' },
-        { label: 'Prepared', data: latestLeaderboard.map((d) => Number(d.prepared || 0)), backgroundColor: '#ea580c' },
-      ]);
-
-      renderBarChart('profChart', 'bar', latestProfSummary.map((p) => p.prof), [{
-        label: 'Unique Cases',
-        data: latestProfSummary.map((p) => Number(p.cases || 0)),
-        backgroundColor: '#0f766e',
-      }]);
-
-      const procCounts = new Map();
-      const seenCaseProc = new Set();
+    function computeAnalyticsFromRows(rows) {
+      const uniqueCases = new Set(rows.map((r) => r.caseNo || r.submissionId).filter(Boolean));
+      const eligibleRows = rows.filter((r) => { const s = String(r.status || '').toLowerCase(); return s && s !== 'not assigned' && !s.startsWith('excused'); });
+      const attendedEligible = eligibleRows.filter((r) => String(r.status || '').toLowerCase() === 'attended');
+      const byDoc = new Map();
       rows.forEach((r) => {
-        const proc = String(r.procedure || '').trim();
-        if (!proc) return;
-        const key = `${r.caseNo || r.submissionId || r.date}::${proc}`;
-        if (seenCaseProc.has(key)) return;
-        seenCaseProc.add(key);
-        procCounts.set(proc, (procCounts.get(proc) || 0) + 1);
+        const doc = String(r.doctor || '').trim();
+        if (!doc) return;
+        if (!byDoc.has(doc)) byDoc.set(doc, { doctor: doc, attended: 0, eligible: 0, operated: 0, prepared: 0 });
+        const e = byDoc.get(doc);
+        const s = String(r.status || '').toLowerCase();
+        if (s && s !== 'not assigned' && !s.startsWith('excused')) { e.eligible += 1; if (s === 'attended') e.attended += 1; }
+        if (/operat/i.test(r.role || '')) e.operated += 1;
+        if (/prepar/i.test(r.role || '')) e.prepared += 1;
       });
-      const procSorted = Array.from(procCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 15);
-      renderBarChart('procedureChart', 'bar', procSorted.map(([p]) => p), [{
-        label: 'Surgeries',
-        data: procSorted.map(([, n]) => n),
-        backgroundColor: '#334155',
-      }]);
-
-      updatePrintMeta();
+      const leaderboard = Array.from(byDoc.values()).map((d) => ({ ...d, weightedAttendancePct: d.eligible ? Number(((d.attended / d.eligible) * 100).toFixed(2)) : 0 }));
+      return {
+        summary: {
+          totalSurgeries: uniqueCases.size,
+          weightedAttendancePct: eligibleRows.length ? Number(((attendedEligible.length / eligibleRows.length) * 100).toFixed(2)) : 0,
+          operatedCases: rows.filter((r) => /operat/i.test(r.role || '')).length,
+          preparedCases: rows.filter((r) => /prepar/i.test(r.role || '')).length,
+        },
+        leaderboard,
+        doctors: Array.from(byDoc.keys()).sort((a, b) => a.localeCompare(b)),
+        procedures: Array.from(new Set(rows.map((r) => String(r.procedure || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+        profs: Array.from(new Set(rows.map((r) => getProf(r)).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+      };
     }
 
-    function updatePrintMeta() {
-      const el = document.getElementById('printMeta');
-      if (!el) return;
-      const parts = [
-        `Generated: ${new Date().toLocaleString()}`,
-        document.getElementById('doctorFilter')?.value && `Doctor: ${document.getElementById('doctorFilter').value}`,
-        document.getElementById('procedureFilter')?.value && `Procedure: ${document.getElementById('procedureFilter').value}`,
-        document.getElementById('profFilter')?.value && `Prof: ${document.getElementById('profFilter').value}`,
-        (document.getElementById('startDate')?.value || document.getElementById('endDate')?.value) &&
-          `Range: ${document.getElementById('startDate')?.value || 'Start'} to ${document.getElementById('endDate')?.value || 'Now'}`,
-      ].filter(Boolean);
-      el.textContent = parts.join(' · ');
+    function parseAnyDateToIso(val) {
+      const s = String(val || '').trim();
+      const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+      return s.slice(0, 10);
     }
-
-    function printStatsReport() {
-      updatePrintMeta();
-      window.print();
+    function groupRowsByDate(rows) {
+      const map = new Map();
+      for (const r of rows) { const k = r.date || 'Unspecified Date'; if (!map.has(k)) map.set(k, []); map.get(k).push(r); }
+      return Array.from(map.entries()).sort((a, b) => parseAnyDateToIso(b[0]).localeCompare(parseAnyDateToIso(a[0])));
     }
-
-    function buildUrl(action, extra = {}) {
-      const base = getApiUrl();
-      const params = new URLSearchParams({ action, ...extra });
-      const token = getApiToken();
-      if (token) params.set('token', token);
-      return `${base}?${params}`;
+    function toggleDateGroup(d) { expandedDates.has(d) ? expandedDates.delete(d) : expandedDates.add(d); renderCaseLogGroups(); }
+    function setAllDateGroups(exp) { expandedDates.clear(); if (exp) groupRowsByDate(getFilteredLogRows().slice(0, logLimit)).forEach(([d]) => expandedDates.add(d)); renderCaseLogGroups(); }
+    function toggleCard(cardId, btnId) { const c = document.getElementById(cardId); document.getElementById(btnId).textContent = c.classList.toggle('collapsed') ? 'Expand' : 'Collapse'; }
+    function updateAttendanceCardColor(pct) { const c = document.getElementById('kpiAttendanceCard'); c.classList.remove('att-green','att-orange','att-yellow','att-red'); const v = Number(pct); if (!isNaN(v)) c.classList.add(v > 75 ? 'att-green' : v >= 50 ? 'att-orange' : v >= 25 ? 'att-yellow' : 'att-red'); }
+    function showErrorBanner(m) { document.getElementById('errorBannerText').textContent = m; document.getElementById('errorBanner').classList.add('show'); }
+    function hideErrorBanner() { document.getElementById('errorBanner').classList.remove('show'); }
+    function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function escapeJs(s) { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+    function cssEscape(s) { return (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g,'\\$&'); }
+    function fillSelect(id, items, cur, placeholder) { const el = document.getElementById(id); el.innerHTML = `<option value="">${placeholder}</option>` + (items||[]).map(x => `<option value="${escapeHtml(x)}" ${x===cur?'selected':''}>${escapeHtml(x)}</option>`).join(''); }
+    function syncProcedureOptions(procs) { knownProcedures = Array.from(new Set((procs||[]).map(p=>String(p||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b)); document.getElementById('procedureList').innerHTML = knownProcedures.map(p=>`<option value="${escapeHtml(p)}"></option>`).join(''); const preset = document.getElementById('procedurePreset'); const cur = document.getElementById('newProcedure').value.trim(); preset.innerHTML = '<option value="">Previous procedures (optional)</option><option value="__NEW__">+ Enter new procedure name...</option>' + knownProcedures.map(p=>`<option value="${escapeHtml(p)}" ${p===cur?'selected':''}>${escapeHtml(p)}</option>`).join(''); }
+    function syncProfOptions(profs) {
+      knownProfs = Array.from(new Set((profs || []).map((p) => String(p || '').trim()).filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b));
+      const cur = newProfEl.value;
+      newProfEl.innerHTML =
+        '<option value="">Select Prof / Supervisor</option>' +
+        knownProfs.map((p) => `<option value="${escapeHtml(p)}" ${p === cur ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('');
     }
-
-    function jsonpRequest(action, extra = {}) {
-      return new Promise((resolve, reject) => {
-        const cb = `__omfs_stats_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const script = document.createElement('script');
-        const timer = setTimeout(() => { cleanup(); reject(new Error('JSONP timeout')); }, 15000);
-        function cleanup() { clearTimeout(timer); try { delete window[cb]; } catch (_) {} script.remove(); }
-        window[cb] = (data) => { cleanup(); resolve(data); };
-        script.onerror = () => { cleanup(); reject(new Error('JSONP failed')); };
-        script.src = buildUrl(action, { ...extra, callback: cb });
-        document.body.appendChild(script);
+    function onProcedurePresetChange() { const p = document.getElementById('procedurePreset').value; const i = document.getElementById('newProcedure'); if (p==='__NEW__') { i.value=''; i.focus(); } else if (p) i.value = p; saveDraft(); syncEligibilityFromNewProcedure(); }
+    function onNewProcedureInput() { const v = document.getElementById('newProcedure').value.trim(); document.getElementById('procedurePreset').value = !v ? '' : (knownProcedures.includes(v) ? v : '__NEW__'); }
+    function resetLogLimitAndRender() { logLimit = LOG_PAGE_SIZE; renderCaseLogGroups(); }
+    function loadMoreLogs() { logLimit += LOG_PAGE_SIZE; renderCaseLogGroups(); }
+    function resetDateRange() { document.getElementById('startDate').value=''; document.getElementById('endDate').value=''; loadDashboard(); }
+    function resetAllFilters() { ['doctorFilter','procedureFilter','profFilter','startDate','endDate','caseLogSearch'].forEach(id=>document.getElementById(id).value=''); document.getElementById('filterOperatedOnly').checked=false; document.getElementById('filterNeedsReview').checked=false; loadDashboard(); }
+    function saveConfigAndLoad() { localStorage.setItem('omfs_api_url', apiUrlEl.value.trim()); localStorage.setItem('omfs_api_token', apiTokenEl.value.trim()); hideErrorBanner(); loadRoster(); loadDashboard(); }
+    function buildUrl(action, extra={}) { const u = new URLSearchParams({ action, ...extra }); if (apiTokenEl.value.trim()) u.set('token', apiTokenEl.value.trim()); return `${apiUrlEl.value.trim()}?${u}`; }
+    function jsonpRequest(action, extra={}) { return new Promise((resolve, reject) => { const cb = `__omfs_${Date.now()}_${Math.random().toString(36).slice(2,7)}`; const s = document.createElement('script'); const t = setTimeout(()=>{cleanup();reject(new Error('JSONP timeout'));},15000); function cleanup(){clearTimeout(t);try{delete window[cb];}catch(_){}s.remove();} window[cb]=d=>{cleanup();resolve(d);}; s.onerror=()=>{cleanup();reject(new Error('JSONP failed'));}; s.src=buildUrl(action,{...extra,callback:cb}); document.body.appendChild(s); }); }
+    async function getApiData(action, extra={}) { if (IS_GITHUB_PAGES) return jsonpRequest(action, extra); try { return await (await fetch(buildUrl(action, extra))).json(); } catch(_) { return jsonpRequest(action, extra); } }
+    async function loadRoster() { if (!apiUrlEl.value.trim()) return; const d = await getApiData('roster'); if (d?.ok) { rosterDoctors = d.doctors || []; if (Array.isArray(d.profs)) syncProfOptions(d.profs); renderRosterForm(); restoreDraft(); renderEligibilitySection(); } }
+    function renderRosterForm() { document.getElementById('rosterForm').innerHTML = rosterDoctors.map(doc => `<div class="roster-row" data-doc-name="${escapeHtml(doc.toLowerCase())}"><span class="roster-name">${escapeHtml(doc)}</span><select data-doc="${escapeHtml(doc)}" data-field="status" onchange="saveDraft()"><option value="Attended">Attended</option><option value="Absent">Absent</option><option value="Excused">Excused</option></select><select data-doc="${escapeHtml(doc)}" data-field="role" onchange="saveDraft()"><option value="">(No role)</option><option value="Prepared + Operated">Prepared + Operated</option><option value="Operated (Cover / Reassigned)">Operated (Cover / Reassigned)</option><option value="Prepared Only (Did Not Operate)">Prepared Only (Did Not Operate)</option></select></div>`).join(''); }
+    function filterRosterRows() { const q = document.getElementById('rosterSearch').value.trim().toLowerCase(); document.querySelectorAll('#rosterForm .roster-row').forEach(r => r.classList.toggle('hidden-row', Boolean(q) && !(r.dataset.docName||'').includes(q))); }
+    function markAllRosterAttended() { document.querySelectorAll('#rosterForm select[data-field="status"]').forEach(s=>s.value='Attended'); saveDraft(); }
+    function clearAllRosterRoles() { document.querySelectorAll('#rosterForm select[data-field="role"]').forEach(s=>s.value=''); saveDraft(); }
+    function copyLastProcedure() { const p = lastProcedure || allLogRows[0]?.procedure || ''; if (!p) return; document.getElementById('newProcedure').value = p; onNewProcedureInput(); saveDraft(); syncEligibilityFromNewProcedure(); }
+    function saveDraft() {
+      const entries = {};
+      document.querySelectorAll('#rosterForm .roster-row').forEach((row) => {
+        const s = row.querySelector('[data-field="status"]');
+        const r = row.querySelector('[data-field="role"]');
+        if (s) entries[s.dataset.doc] = { status: s.value, role: r?.value || '' };
       });
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        date: newDateEl.value,
+        procedure: document.getElementById('newProcedure').value,
+        prof: newProfEl.value,
+        patientFileNo: document.getElementById('newPatientFileNo').value,
+        entries,
+      }));
     }
-
-    async function getApiData(action, extra = {}) {
-      if (IS_GITHUB_PAGES) return jsonpRequest(action, extra);
+    function restoreDraft() {
       try {
-        const res = await fetch(buildUrl(action, extra));
-        return await res.json();
-      } catch (_) {
-        return jsonpRequest(action, extra);
+        const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+        if (!d) return;
+        if (d.date) newDateEl.value = d.date;
+        if (d.procedure) document.getElementById('newProcedure').value = d.procedure;
+        if (d.prof && knownProfs.includes(d.prof)) newProfEl.value = d.prof;
+        if (d.patientFileNo) document.getElementById('newPatientFileNo').value = d.patientFileNo;
+        Object.entries(d.entries || {}).forEach(([doc, v]) => {
+          const s = document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="status"]`);
+          const r = document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="role"]`);
+          if (s && v.status) s.value = v.status;
+          if (r && v.role !== undefined) r.value = v.role;
+        });
+      } catch (_) {}
+    }
+    function clearDraft() {
+      localStorage.removeItem(DRAFT_KEY);
+      newDateEl.value = toIso(new Date());
+      document.getElementById('newProcedure').value = '';
+      newProfEl.value = '';
+      document.getElementById('newPatientFileNo').value = '';
+      markAllRosterAttended();
+      clearAllRosterRoles();
+    }
+    function syncEligibilityFromNewProcedure() { const el=document.getElementById('eligibilityProcedureInput'); if(el&&!el.value.trim())el.value=document.getElementById('newProcedure').value; renderEligibilitySection(); }
+    async function submitCase() {
+      if (isSubmittingCase || !apiUrlEl.value.trim()) return;
+      const procedure = document.getElementById('newProcedure').value.trim();
+      if (!procedure) return;
+      isSubmittingCase = true;
+      document.getElementById('submitCaseBtn').disabled = true;
+      document.getElementById('submitBtnSpinner').hidden = false;
+      pendingClientRequestId = pendingClientRequestId || `req_${Date.now()}`;
+      const entries = rosterDoctors.map((doc) => ({
+        doctor: doc,
+        status: document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="status"]`).value,
+        role: document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="role"]`).value,
+      }));
+      try {
+        await fetch(apiUrlEl.value.trim(), {
+          method: 'POST',
+          mode: IS_GITHUB_PAGES ? 'no-cors' : 'cors',
+          body: JSON.stringify({
+            action: 'create_submission',
+            clientRequestId: pendingClientRequestId,
+            token: apiTokenEl.value.trim(),
+            date: newDateEl.value,
+            procedure,
+            prof: newProfEl.value.trim(),
+            patientFileNo: document.getElementById('newPatientFileNo').value.trim(),
+            entries,
+          }),
+        });
+        pendingClientRequestId = null;
+        lastProcedure = procedure;
+        localStorage.setItem('omfs_last_procedure', procedure);
+        clearDraft();
+        document.getElementById('submitStatus').textContent = 'Saved / Sent';
+        setTimeout(() => loadDashboard(), 1200);
+      } catch (e) {
+        showErrorBanner(e.message);
+      } finally {
+        isSubmittingCase = false;
+        document.getElementById('submitCaseBtn').disabled = false;
+        document.getElementById('submitBtnSpinner').hidden = true;
       }
     }
-
     async function loadDashboard() {
-      const apiUrl = getApiUrl();
-      if (!apiUrl) {
-        document.getElementById('statusNote').textContent = 'No API URL saved yet. Configure it on Operations & Log.';
-        return;
-      }
-      document.getElementById('statusNote').textContent = 'Refreshing live statistics...';
+      if (!apiUrlEl.value.trim()) return;
       try {
         const d = await getApiData('dashboard', {
           doctor: document.getElementById('doctorFilter').value,
@@ -534,26 +930,17 @@
           startDate: document.getElementById('startDate').value,
           endDate: document.getElementById('endDate').value,
         });
-        if (!d?.ok) return showErrorBanner(d?.error || 'Failed to load statistics.');
+        if (!d?.ok) return showErrorBanner(d?.error || 'Dashboard error');
         hideErrorBanner();
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ...d, cachedAt: Date.now() })); } catch (_) {}
         applyDashboardData(d);
-        document.getElementById('statusNote').textContent = `Live data synced (${new Date().toLocaleTimeString()}).`;
-      } catch (err) {
-        showErrorBanner(err.message || 'Unable to refresh statistics.');
-        document.getElementById('statusNote').textContent = 'Showing cached data (refresh failed).';
+      } catch (e) {
+        showErrorBanner(e.message);
       }
     }
 
-    try {
-      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-      if (cached?.rows) {
-        applyDashboardData(cached);
-        document.getElementById('statusNote').textContent = 'Showing cached snapshot while syncing...';
-      }
-    } catch (_) {}
-
-    loadDashboard();
+    if (!newDateEl.value) newDateEl.value = toIso(new Date());
+    try { const cached = JSON.parse(localStorage.getItem(CACHE_KEY)||'null'); if (cached?.rows) applyDashboardData(cached); } catch(_) {}
+    if (apiUrlEl.value) { loadRoster(); loadDashboard(); }
   </script>
 </body>
 </html>
