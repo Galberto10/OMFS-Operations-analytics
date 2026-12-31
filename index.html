@@ -118,7 +118,7 @@
     .date-group.open .chev { transform: rotate(90deg); }
 
     .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 13px; }
+    table { width: 100%; min-width: 780px; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
     tbody tr:last-child td { border-bottom: none; }
 
@@ -179,13 +179,13 @@
     @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 760px) { .elig-grid { grid-template-columns: 1fr; } }
     @media (max-width: 640px) {
-  #caseLogCard .card-header { flex-wrap: wrap; }
-  #caseLogCard .card-actions { width: 100%; justify-content: flex-start; }
-  body { margin: 12px; }
-  .kpis { grid-template-columns: 1fr; }
-  .roster-row { grid-template-columns: 1fr 1fr; }
-  .roster-name { grid-column: 1 / -1; }
-}
+      #caseLogCard .card-header { flex-wrap: wrap; }
+      #caseLogCard .card-actions { width: 100%; justify-content: flex-start; }
+      body { margin: 12px; }
+      .kpis { grid-template-columns: 1fr; }
+      .roster-row { grid-template-columns: 1fr 1fr; }
+      .roster-name { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body>
@@ -281,6 +281,11 @@
           <input id="newProcedure" list="procedureList" placeholder="Select previous or type new procedure" oninput="onNewProcedureInput(); saveDraft(); syncEligibilityFromNewProcedure();" />
           <datalist id="procedureList"></datalist>
         </div>
+        <label class="field-box" for="newProf">
+          <span class="field-label">Case Prof / Supervisor</span>
+          <input id="newProf" list="profList" type="text" placeholder="e.g. Prof. Ali" oninput="saveDraft()" />
+          <datalist id="profList"></datalist>
+        </label>
         <label class="field-box" for="newPatientFileNo">
           <span class="field-label">Patient file # (optional)</span>
           <input id="newPatientFileNo" type="text" placeholder="MRN / File No" oninput="saveDraft()" />
@@ -306,6 +311,7 @@
   <div class="toolbar">
     <select id="doctorFilter" onchange="loadDashboard()"><option value="">All Doctors</option></select>
     <select id="procedureFilter" onchange="loadDashboard()"><option value="">All Procedures</option></select>
+    <select id="profFilter" onchange="loadDashboard()"><option value="">All Profs</option></select>
     <label class="field-box" for="startDate"><span class="field-label">Start date (from)</span><input id="startDate" type="date" onchange="loadDashboard()" /></label>
     <label class="field-box" for="endDate"><span class="field-label">End date (to)</span><input id="endDate" type="date" onchange="loadDashboard()" /></label>
     <button type="button" class="secondary-btn" onclick="resetDateRange()">Reset Dates</button>
@@ -338,7 +344,7 @@
     </div>
     <div class="collapsible-body">
       <div class="log-controls">
-        <input id="caseLogSearch" type="search" placeholder="Search case #, MRN, doctor, procedure, status, or role..." oninput="resetLogLimitAndRender()" />
+        <input id="caseLogSearch" type="search" placeholder="Search case #, MRN, Prof, doctor, procedure, status, or role..." oninput="resetLogLimitAndRender()" />
         <label class="check-pill"><input id="filterOperatedOnly" type="checkbox" onchange="resetLogLimitAndRender()" /> Operated</label>
         <label class="check-pill"><input id="filterNeedsReview" type="checkbox" onchange="resetLogLimitAndRender()" /> Needs Review</label>
       </div>
@@ -390,11 +396,13 @@
     const apiUrlEl = document.getElementById('apiUrl');
     const apiTokenEl = document.getElementById('apiToken');
     const newDateEl = document.getElementById('newDate');
+    const newProfEl = document.getElementById('newProf');
     apiUrlEl.value = localStorage.getItem('omfs_api_url') || '';
     apiTokenEl.value = localStorage.getItem('omfs_api_token') || '';
 
     let rosterDoctors = [];
     let knownProcedures = [];
+    let knownProfs = [];
     let latestLeaderboard = [];
     let allLogRows = [];
     let reviewKeys = new Set();
@@ -409,35 +417,39 @@
       return `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}::${r.date || ''}::${r.procedure || ''}`;
     }
 
-    function computeDataQuality(rows) {
-  const keyCounts = new Map();
-  rows.forEach((r) => {
-    const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
-    if (k !== '::') keyCounts.set(k, (keyCounts.get(k) || 0) + 1);
-  });
-
-  const flagged = new Set();
-  let dupes = 0;
-
-  rows.forEach((r) => {
-    const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
-    const isDup = k !== '::' && keyCounts.get(k) > 1;
-    if (isDup) {
-      flagged.add(getRowKey(r));
-      dupes += 1;
+    function getProf(r) {
+      return String(r?.prof ?? r?.Prof ?? r?.supervisor ?? r?.Supervisor ?? '').trim();
     }
-  });
 
-  reviewKeys = flagged;
-  const banner = document.getElementById('warnBanner');
-  if (flagged.size > 0) {
-    document.getElementById('warnBannerText').textContent =
-      `Data quality check: ${dupes} duplicate key row(s).`;
-    banner.classList.add('show');
-  } else {
-    banner.classList.remove('show');
-  }
-}
+    function computeDataQuality(rows) {
+      const keyCounts = new Map();
+      rows.forEach((r) => {
+        const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
+        if (k !== '::') keyCounts.set(k, (keyCounts.get(k) || 0) + 1);
+      });
+
+      const flagged = new Set();
+      let dupes = 0;
+
+      rows.forEach((r) => {
+        const k = `${r.caseNo || r.submissionId || ''}::${r.doctor || ''}`;
+        const isDup = k !== '::' && keyCounts.get(k) > 1;
+        if (isDup) {
+          flagged.add(getRowKey(r));
+          dupes += 1;
+        }
+      });
+
+      reviewKeys = flagged;
+      const banner = document.getElementById('warnBanner');
+      if (flagged.size > 0) {
+        document.getElementById('warnBannerText').textContent =
+          `Data quality check: ${dupes} duplicate key row(s).`;
+        banner.classList.add('show');
+      } else {
+        banner.classList.remove('show');
+      }
+    }
 
     function hideWarnBanner() { document.getElementById('warnBanner').classList.remove('show'); }
     function toggleReviewFilter() {
@@ -634,10 +646,11 @@
       const needsReviewOnly = Boolean(document.getElementById('filterNeedsReview')?.checked);
       return allLogRows.filter((r) => {
         const roleVal = String(r.role ?? r.Role ?? '');
+        const profVal = getProf(r);
         if (operatedOnly && !/operat/i.test(roleVal)) return false;
         if (needsReviewOnly && !reviewKeys.has(getRowKey(r))) return false;
         if (!q) return true;
-        return `${r.caseNo || ''} ${r.patientFileNo || ''} ${r.date || ''} ${r.procedure || ''} ${r.doctor || ''} ${r.status || ''} ${roleVal}`.toLowerCase().includes(q);
+        return `${r.caseNo || ''} ${r.patientFileNo || ''} ${profVal} ${r.date || ''} ${r.procedure || ''} ${r.doctor || ''} ${r.status || ''} ${roleVal}`.toLowerCase().includes(q);
       });
     }
 
@@ -663,7 +676,7 @@
               <span class="date-group-meta">${procCount} proc · ${dateRows.length} rows</span>
             </button>
             <div class="date-group-body"><div class="table-wrap"><table>
-              <thead><tr><th>Case #</th><th>Patient File No</th><th>Date</th><th>Procedure</th><th>Doctor</th><th>Status</th><th>Role</th><th>Edit</th></tr></thead>
+              <thead><tr><th>Case #</th><th>Patient File No</th><th>Date</th><th>Procedure</th><th>Prof</th><th>Doctor</th><th>Status</th><th>Role</th><th>Edit</th></tr></thead>
               <tbody>
                 ${dateRows.map((r) => {
                   const idx = allLogRows.indexOf(r);
@@ -674,6 +687,7 @@
                       <td>${escapeHtml(r.patientFileNo || '')}</td>
                       <td>${escapeHtml(r.date || '')}</td>
                       <td>${escapeHtml(r.procedure || '')}</td>
+                      <td>${escapeHtml(getProf(r))}</td>
                       <td>${escapeHtml(r.doctor || '')}</td>
                       <td>${getStatusBadgeHtml(r.status ?? r.Status ?? '')}</td>
                       <td>${getRoleBadgeHtml(r.role ?? r.Role ?? '')}</td>
@@ -692,18 +706,23 @@
 
       const docFilter = document.getElementById('doctorFilter').value;
       const procFilter = document.getElementById('procedureFilter').value;
+      const profFilter = document.getElementById('profFilter').value;
       const startIso = document.getElementById('startDate').value;
       const endIso = document.getElementById('endDate').value;
 
       const computedAll = computeAnalyticsFromRows(rows);
-      fillSelect('doctorFilter', (data?.doctors?.length ? data.doctors : computedAll.doctors), docFilter);
-      fillSelect('procedureFilter', (data?.procedures?.length ? data.procedures : computedAll.procedures), procFilter);
+      fillSelect('doctorFilter', (data?.doctors?.length ? data.doctors : computedAll.doctors), docFilter, 'All Doctors');
+      fillSelect('procedureFilter', (data?.procedures?.length ? data.procedures : computedAll.procedures), procFilter, 'All Procedures');
+      const profList = Array.from(new Set([...(data?.profs || []), ...computedAll.profs])).sort((a, b) => a.localeCompare(b));
+      fillSelect('profFilter', profList, profFilter, 'All Profs');
       syncProcedureOptions(data?.procedures?.length ? data.procedures : computedAll.procedures);
+      syncProfOptions(profList);
 
-      if (docFilter || procFilter || startIso || endIso) {
+      if (docFilter || procFilter || profFilter || startIso || endIso) {
         rows = rows.filter((r) => {
           if (docFilter && r.doctor !== docFilter) return false;
           if (procFilter && r.procedure !== procFilter) return false;
+          if (profFilter && getProf(r) !== profFilter) return false;
           const rIso = parseAnyDateToIso(r.date);
           if (startIso && rIso && rIso < startIso) return false;
           if (endIso && rIso && rIso > endIso) return false;
@@ -712,14 +731,14 @@
       }
 
       const computedFiltered = computeAnalyticsFromRows(rows);
-      const summary = (data?.summary && !(docFilter || procFilter || startIso || endIso)) ? data.summary : computedFiltered.summary;
+      const summary = (data?.summary && !(docFilter || procFilter || profFilter || startIso || endIso)) ? data.summary : computedFiltered.summary;
       document.getElementById('kpiSurgeries').textContent = summary.totalSurgeries;
       document.getElementById('kpiAttendance').textContent = `${summary.weightedAttendancePct}%`;
       updateAttendanceCardColor(summary.weightedAttendancePct);
       document.getElementById('kpiOperated').textContent = summary.operatedCases;
       document.getElementById('kpiPrepared').textContent = summary.preparedCases;
 
-      latestLeaderboard = (data?.leaderboard?.length && !(docFilter || procFilter || startIso || endIso)) ? data.leaderboard : computedFiltered.leaderboard;
+      latestLeaderboard = (data?.leaderboard?.length && !(docFilter || procFilter || profFilter || startIso || endIso)) ? data.leaderboard : computedFiltered.leaderboard;
       allLogRows = rows;
       computeDataQuality(allLogRows);
       logLimit = LOG_PAGE_SIZE;
@@ -730,8 +749,8 @@
 
     function exportCaseLogCsv() {
       const rows = getFilteredLogRows();
-      const lines = [['Case #', 'Patient File No', 'Date', 'Procedure', 'Doctor', 'Status', 'Role'].join(',')];
-      rows.forEach((r) => lines.push([r.caseNo, r.patientFileNo, r.date, r.procedure, r.doctor, r.status, r.role].map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')));
+      const lines = [['Case #', 'Patient File No', 'Date', 'Procedure', 'Prof', 'Doctor', 'Status', 'Role'].join(',')];
+      rows.forEach((r) => lines.push([r.caseNo, r.patientFileNo, r.date, r.procedure, getProf(r), r.doctor, r.status, r.role].map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')));
       const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -765,6 +784,7 @@
         leaderboard,
         doctors: Array.from(byDoc.keys()).sort((a, b) => a.localeCompare(b)),
         procedures: Array.from(new Set(rows.map((r) => String(r.procedure || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+        profs: Array.from(new Set(rows.map((r) => getProf(r)).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
       };
     }
 
@@ -788,30 +808,125 @@
     function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function escapeJs(s) { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
     function cssEscape(s) { return (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g,'\\$&'); }
-    function fillSelect(id, items, cur) { const el = document.getElementById(id); el.innerHTML = `<option value="">${id==='doctorFilter'?'All Doctors':'All Procedures'}</option>` + (items||[]).map(x => `<option value="${escapeHtml(x)}" ${x===cur?'selected':''}>${escapeHtml(x)}</option>`).join(''); }
+    function fillSelect(id, items, cur, placeholder) { const el = document.getElementById(id); el.innerHTML = `<option value="">${placeholder}</option>` + (items||[]).map(x => `<option value="${escapeHtml(x)}" ${x===cur?'selected':''}>${escapeHtml(x)}</option>`).join(''); }
     function syncProcedureOptions(procs) { knownProcedures = Array.from(new Set((procs||[]).map(p=>String(p||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b)); document.getElementById('procedureList').innerHTML = knownProcedures.map(p=>`<option value="${escapeHtml(p)}"></option>`).join(''); const preset = document.getElementById('procedurePreset'); const cur = document.getElementById('newProcedure').value.trim(); preset.innerHTML = '<option value="">Previous procedures (optional)</option><option value="__NEW__">+ Enter new procedure name...</option>' + knownProcedures.map(p=>`<option value="${escapeHtml(p)}" ${p===cur?'selected':''}>${escapeHtml(p)}</option>`).join(''); }
+    function syncProfOptions(profs) { knownProfs = Array.from(new Set((profs||[]).map(p=>String(p||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b)); document.getElementById('profList').innerHTML = knownProfs.map(p=>`<option value="${escapeHtml(p)}"></option>`).join(''); }
     function onProcedurePresetChange() { const p = document.getElementById('procedurePreset').value; const i = document.getElementById('newProcedure'); if (p==='__NEW__') { i.value=''; i.focus(); } else if (p) i.value = p; saveDraft(); syncEligibilityFromNewProcedure(); }
     function onNewProcedureInput() { const v = document.getElementById('newProcedure').value.trim(); document.getElementById('procedurePreset').value = !v ? '' : (knownProcedures.includes(v) ? v : '__NEW__'); }
     function resetLogLimitAndRender() { logLimit = LOG_PAGE_SIZE; renderCaseLogGroups(); }
     function loadMoreLogs() { logLimit += LOG_PAGE_SIZE; renderCaseLogGroups(); }
     function resetDateRange() { document.getElementById('startDate').value=''; document.getElementById('endDate').value=''; loadDashboard(); }
-    function resetAllFilters() { ['doctorFilter','procedureFilter','startDate','endDate','caseLogSearch'].forEach(id=>document.getElementById(id).value=''); document.getElementById('filterOperatedOnly').checked=false; document.getElementById('filterNeedsReview').checked=false; loadDashboard(); }
+    function resetAllFilters() { ['doctorFilter','procedureFilter','profFilter','startDate','endDate','caseLogSearch'].forEach(id=>document.getElementById(id).value=''); document.getElementById('filterOperatedOnly').checked=false; document.getElementById('filterNeedsReview').checked=false; loadDashboard(); }
     function saveConfigAndLoad() { localStorage.setItem('omfs_api_url', apiUrlEl.value.trim()); localStorage.setItem('omfs_api_token', apiTokenEl.value.trim()); hideErrorBanner(); loadRoster(); loadDashboard(); }
     function buildUrl(action, extra={}) { const u = new URLSearchParams({ action, ...extra }); if (apiTokenEl.value.trim()) u.set('token', apiTokenEl.value.trim()); return `${apiUrlEl.value.trim()}?${u}`; }
     function jsonpRequest(action, extra={}) { return new Promise((resolve, reject) => { const cb = `__omfs_${Date.now()}_${Math.random().toString(36).slice(2,7)}`; const s = document.createElement('script'); const t = setTimeout(()=>{cleanup();reject(new Error('JSONP timeout'));},15000); function cleanup(){clearTimeout(t);try{delete window[cb];}catch(_){}s.remove();} window[cb]=d=>{cleanup();resolve(d);}; s.onerror=()=>{cleanup();reject(new Error('JSONP failed'));}; s.src=buildUrl(action,{...extra,callback:cb}); document.body.appendChild(s); }); }
     async function getApiData(action, extra={}) { if (IS_GITHUB_PAGES) return jsonpRequest(action, extra); try { return await (await fetch(buildUrl(action, extra))).json(); } catch(_) { return jsonpRequest(action, extra); } }
-    async function loadRoster() { if (!apiUrlEl.value.trim()) return; const d = await getApiData('roster'); if (d?.ok) { rosterDoctors = d.doctors || []; renderRosterForm(); restoreDraft(); renderEligibilitySection(); } }
+    async function loadRoster() { if (!apiUrlEl.value.trim()) return; const d = await getApiData('roster'); if (d?.ok) { rosterDoctors = d.doctors || []; if (Array.isArray(d.profs) && d.profs.length) syncProfOptions(d.profs); renderRosterForm(); restoreDraft(); renderEligibilitySection(); } }
     function renderRosterForm() { document.getElementById('rosterForm').innerHTML = rosterDoctors.map(doc => `<div class="roster-row" data-doc-name="${escapeHtml(doc.toLowerCase())}"><span class="roster-name">${escapeHtml(doc)}</span><select data-doc="${escapeHtml(doc)}" data-field="status" onchange="saveDraft()"><option value="Attended">Attended</option><option value="Absent">Absent</option><option value="Excused">Excused</option></select><select data-doc="${escapeHtml(doc)}" data-field="role" onchange="saveDraft()"><option value="">(No role)</option><option value="Prepared + Operated">Prepared + Operated</option><option value="Operated (Cover / Reassigned)">Operated (Cover / Reassigned)</option><option value="Prepared Only (Did Not Operate)">Prepared Only (Did Not Operate)</option></select></div>`).join(''); }
     function filterRosterRows() { const q = document.getElementById('rosterSearch').value.trim().toLowerCase(); document.querySelectorAll('#rosterForm .roster-row').forEach(r => r.classList.toggle('hidden-row', Boolean(q) && !(r.dataset.docName||'').includes(q))); }
     function markAllRosterAttended() { document.querySelectorAll('#rosterForm select[data-field="status"]').forEach(s=>s.value='Attended'); saveDraft(); }
     function clearAllRosterRoles() { document.querySelectorAll('#rosterForm select[data-field="role"]').forEach(s=>s.value=''); saveDraft(); }
     function copyLastProcedure() { const p = lastProcedure || allLogRows[0]?.procedure || ''; if (!p) return; document.getElementById('newProcedure').value = p; onNewProcedureInput(); saveDraft(); syncEligibilityFromNewProcedure(); }
-    function saveDraft() { const entries={}; document.querySelectorAll('#rosterForm .roster-row').forEach(row=>{const s=row.querySelector('[data-field="status"]');const r=row.querySelector('[data-field="role"]');if(s)entries[s.dataset.doc]={status:s.value,role:r?.value||''};}); localStorage.setItem(DRAFT_KEY,JSON.stringify({date:newDateEl.value,procedure:document.getElementById('newProcedure').value,patientFileNo:document.getElementById('newPatientFileNo').value,entries})); }
-    function restoreDraft() { try { const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null'); if(!d)return; if(d.date)newDateEl.value=d.date; if(d.procedure)document.getElementById('newProcedure').value=d.procedure; if(d.patientFileNo)document.getElementById('newPatientFileNo').value=d.patientFileNo; Object.entries(d.entries||{}).forEach(([doc,v])=>{const s=document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="status"]`);const r=document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="role"]`);if(s&&v.status)s.value=v.status;if(r&&v.role!==undefined)r.value=v.role;}); } catch(_){} }
-    function clearDraft() { localStorage.removeItem(DRAFT_KEY); newDateEl.value=toIso(new Date()); document.getElementById('newProcedure').value=''; document.getElementById('newPatientFileNo').value=''; markAllRosterAttended(); clearAllRosterRoles(); }
+    function saveDraft() {
+      const entries = {};
+      document.querySelectorAll('#rosterForm .roster-row').forEach((row) => {
+        const s = row.querySelector('[data-field="status"]');
+        const r = row.querySelector('[data-field="role"]');
+        if (s) entries[s.dataset.doc] = { status: s.value, role: r?.value || '' };
+      });
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        date: newDateEl.value,
+        procedure: document.getElementById('newProcedure').value,
+        prof: newProfEl.value,
+        patientFileNo: document.getElementById('newPatientFileNo').value,
+        entries,
+      }));
+    }
+    function restoreDraft() {
+      try {
+        const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+        if (!d) return;
+        if (d.date) newDateEl.value = d.date;
+        if (d.procedure) document.getElementById('newProcedure').value = d.procedure;
+        if (d.prof) newProfEl.value = d.prof;
+        if (d.patientFileNo) document.getElementById('newPatientFileNo').value = d.patientFileNo;
+        Object.entries(d.entries || {}).forEach(([doc, v]) => {
+          const s = document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="status"]`);
+          const r = document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="role"]`);
+          if (s && v.status) s.value = v.status;
+          if (r && v.role !== undefined) r.value = v.role;
+        });
+      } catch (_) {}
+    }
+    function clearDraft() {
+      localStorage.removeItem(DRAFT_KEY);
+      newDateEl.value = toIso(new Date());
+      document.getElementById('newProcedure').value = '';
+      newProfEl.value = '';
+      document.getElementById('newPatientFileNo').value = '';
+      markAllRosterAttended();
+      clearAllRosterRoles();
+    }
     function syncEligibilityFromNewProcedure() { const el=document.getElementById('eligibilityProcedureInput'); if(el&&!el.value.trim())el.value=document.getElementById('newProcedure').value; renderEligibilitySection(); }
-    async function submitCase() { if (isSubmittingCase || !apiUrlEl.value.trim()) return; const procedure = document.getElementById('newProcedure').value.trim(); if (!procedure) return; isSubmittingCase = true; document.getElementById('submitCaseBtn').disabled = true; document.getElementById('submitBtnSpinner').hidden = false; pendingClientRequestId = pendingClientRequestId || `req_${Date.now()}`; const entries = rosterDoctors.map(doc => ({ doctor: doc, status: document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="status"]`).value, role: document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="role"]`).value })); try { await fetch(apiUrlEl.value.trim(), { method:'POST', mode:IS_GITHUB_PAGES?'no-cors':'cors', body:JSON.stringify({ action:'create_submission', clientRequestId:pendingClientRequestId, token:apiTokenEl.value.trim(), date:newDateEl.value, procedure, patientFileNo:document.getElementById('newPatientFileNo').value.trim(), entries }) }); pendingClientRequestId=null; lastProcedure=procedure; localStorage.setItem('omfs_last_procedure',procedure); clearDraft(); document.getElementById('submitStatus').textContent='Saved / Sent'; setTimeout(()=>loadDashboard(),1200); } catch(e){ showErrorBanner(e.message); } finally { isSubmittingCase=false; document.getElementById('submitCaseBtn').disabled=false; document.getElementById('submitBtnSpinner').hidden=true; } }
-    async function loadDashboard() { if (!apiUrlEl.value.trim()) return; try { const d = await getApiData('dashboard', { doctor:document.getElementById('doctorFilter').value, procedure:document.getElementById('procedureFilter').value, startDate:document.getElementById('startDate').value, endDate:document.getElementById('endDate').value }); if (!d?.ok) return showErrorBanner(d?.error || 'Dashboard error'); hideErrorBanner(); applyDashboardData(d); } catch(e){ showErrorBanner(e.message); } }
+    async function submitCase() {
+      if (isSubmittingCase || !apiUrlEl.value.trim()) return;
+      const procedure = document.getElementById('newProcedure').value.trim();
+      if (!procedure) return;
+      isSubmittingCase = true;
+      document.getElementById('submitCaseBtn').disabled = true;
+      document.getElementById('submitBtnSpinner').hidden = false;
+      pendingClientRequestId = pendingClientRequestId || `req_${Date.now()}`;
+      const entries = rosterDoctors.map((doc) => ({
+        doctor: doc,
+        status: document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="status"]`).value,
+        role: document.querySelector(`select[data-doc="${cssEscape(doc)}"][data-field="role"]`).value,
+      }));
+      try {
+        await fetch(apiUrlEl.value.trim(), {
+          method: 'POST',
+          mode: IS_GITHUB_PAGES ? 'no-cors' : 'cors',
+          body: JSON.stringify({
+            action: 'create_submission',
+            clientRequestId: pendingClientRequestId,
+            token: apiTokenEl.value.trim(),
+            date: newDateEl.value,
+            procedure,
+            prof: newProfEl.value.trim(),
+            patientFileNo: document.getElementById('newPatientFileNo').value.trim(),
+            entries,
+          }),
+        });
+        pendingClientRequestId = null;
+        lastProcedure = procedure;
+        localStorage.setItem('omfs_last_procedure', procedure);
+        clearDraft();
+        document.getElementById('submitStatus').textContent = 'Saved / Sent';
+        setTimeout(() => loadDashboard(), 1200);
+      } catch (e) {
+        showErrorBanner(e.message);
+      } finally {
+        isSubmittingCase = false;
+        document.getElementById('submitCaseBtn').disabled = false;
+        document.getElementById('submitBtnSpinner').hidden = true;
+      }
+    }
+    async function loadDashboard() {
+      if (!apiUrlEl.value.trim()) return;
+      try {
+        const d = await getApiData('dashboard', {
+          doctor: document.getElementById('doctorFilter').value,
+          procedure: document.getElementById('procedureFilter').value,
+          prof: document.getElementById('profFilter').value,
+          startDate: document.getElementById('startDate').value,
+          endDate: document.getElementById('endDate').value,
+        });
+        if (!d?.ok) return showErrorBanner(d?.error || 'Dashboard error');
+        hideErrorBanner();
+        applyDashboardData(d);
+      } catch (e) {
+        showErrorBanner(e.message);
+      }
+    }
 
     if (!newDateEl.value) newDateEl.value = toIso(new Date());
     try { const cached = JSON.parse(localStorage.getItem(CACHE_KEY)||'null'); if (cached?.rows) applyDashboardData(cached); } catch(_) {}
