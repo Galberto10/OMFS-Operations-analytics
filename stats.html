@@ -85,7 +85,7 @@
     .field-box input { border: none; padding: 0; margin: 0; width: 100%; min-height: 22px; font-size: 13px; color: #0f172a; background: transparent; }
 
     input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 100%; min-width: 0; }
-    button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; }
+    button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; font-weight: 600; font-size: 13px; }
     .secondary-btn { background: #e2e8f0; color: #0f172a; }
 
     .modal-backdrop { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, 0.5); z-index: 9999; }
@@ -96,6 +96,16 @@
 
     /* Dedicated print container (avoids iOS Safari :not() / overlay blank-page bugs) */
     #printLogbookSheet { display: none; }
+    body.printing-logbook #printLogbookSheet {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      overflow: auto;
+      padding: 16px;
+      background: #fff;
+      color: #0f172a;
+    }
 
     @media (max-width: 900px) { .kpis, .charts { grid-template-columns: 1fr; } }
     @media (max-width: 640px) {
@@ -106,7 +116,7 @@
     }
 
     @media print {
-      body > * { display: none !important; }
+      body > :not(#printLogbookSheet) { display: none !important; }
       #printLogbookSheet {
         display: block !important;
         position: static !important;
@@ -128,6 +138,7 @@
         padding: 6px 8px;
         text-align: left;
       }
+      .no-print { display: none !important; }
     }
   </style>
 </head>
@@ -229,6 +240,7 @@
     let rawData = { rows: [] };
     let currentResidentRows = [];
     let currentResidentName = '';
+    let prevDocTitle = document.title;
 
     function getStatusBadgeHtml(status) {
       const raw = String(status || '').trim();
@@ -358,6 +370,11 @@
       document.body.classList.remove('printing-logbook');
       document.getElementById('residentModal').classList.remove('show');
     }
+    function exitStandalonePrint() {
+      document.body.classList.remove('printing-logbook');
+      document.getElementById('printLogbookSheet').innerHTML = '';
+      document.title = prevDocTitle;
+    }
     function buildPrintLogbookHtml() {
       const summary = document.getElementById('residentModalSummary').textContent || '';
       const rowsHtml = currentResidentRows.map(r => `
@@ -378,60 +395,64 @@
         </table>
       `;
     }
-function exportResidentPdf() {
-  const htmlDoc = `<!doctype html>
+    function exportResidentPdf() {
+      const isStandalone =
+        window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+
+      const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
+      prevDocTitle = document.title;
+
+      if (!isStandalone) {
+        const htmlDoc = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${esc(currentResidentName || 'Resident_Logbook')} — Logbook</title>
+  <title>${esc(safeName)}_Logbook</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; color: #0f172a; background: #fff; }
-    h2 { margin: 0 0 6px; font-size: 20px; }
-    .meta { margin: 0 0 14px; font-size: 13px; color: #475569; }
+    .bar { display: flex; gap: 8px; margin-bottom: 14px; }
+    button { padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; font-weight: 600; cursor: pointer; }
+    .primary { background: #0f172a; color: #fff; border-color: #0f172a; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { border-bottom: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
     th { background: #f8fafc; }
-    @media print { body { margin: 0; } }
+    @media print { .bar { display: none !important; } body { margin: 0; } }
   </style>
 </head>
 <body>
+  <div class="bar">
+    <button class="primary" onclick="window.print()">Print / Save PDF</button>
+    <button onclick="window.close()">Close</button>
+  </div>
   ${buildPrintLogbookHtml()}
   <script>
-    window.onload = function () {
-      setTimeout(function () { window.print(); }, 250);
-    };
+    window.onload = function () { setTimeout(function () { window.print(); }, 250); };
   <\/script>
 </body>
 </html>`;
+        const printWin = window.open('', '_blank');
+        if (printWin && printWin.document) {
+          printWin.document.open();
+          printWin.document.write(htmlDoc);
+          printWin.document.close();
+          return;
+        }
+      }
 
-  const printWin = window.open('', '_blank');
-  if (printWin && printWin.document) {
-    printWin.document.open();
-    printWin.document.write(htmlDoc);
-    printWin.document.close();
-    return;
-  }
-
-  // Fallback if popups are blocked: use #printLogbookSheet without overflow-x: hidden
-  const sheet = document.getElementById('printLogbookSheet');
-  const prevTitle = document.title;
-  const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
-  sheet.innerHTML = buildPrintLogbookHtml();
-  document.title = `${safeName}_Logbook`;
-
-  let cleaned = false;
-  const cleanup = () => {
-    if (cleaned) return;
-    cleaned = true;
-    document.title = prevTitle;
-    sheet.innerHTML = '';
-    window.removeEventListener('afterprint', cleanup);
-  };
-  window.addEventListener('afterprint', cleanup);
-  window.print();
-  setTimeout(cleanup, 15000);
-}
+      // Standalone Home Screen mode: stay in-app with an explicit Back to App button
+      const sheet = document.getElementById('printLogbookSheet');
+      document.title = `${safeName}_Logbook`;
+      sheet.innerHTML = `
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <button type="button" onclick="window.print()">Print / Save PDF</button>
+          <button type="button" class="secondary-btn" onclick="exitStandalonePrint()">Back to App</button>
+        </div>
+        ${buildPrintLogbookHtml()}
+      `;
+      document.body.classList.add('printing-logbook');
+    }
     function exportResidentCsv() {
       const lines = [['Date','Procedure','Case #','Status','Role'].join(',')];
       currentResidentRows.forEach(r => lines.push([r.date,r.procedure,r.caseNo,r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
