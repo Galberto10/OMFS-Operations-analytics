@@ -29,7 +29,7 @@
     .page-logo-fallback { width: 22px; height: 22px; display: none; }
     .page-logo-wrap.is-fallback .page-logo { display: none; }
     .page-logo-wrap.is-fallback .page-logo-fallback { display: block; }
-    .page-header h2 { margin: 0; font-size: 23px; line-height: 1.2; overflow-wrap: anywhere; }
+    .page-header h2 { margin: 0; font-size: 23px; line-height: 1.2; }
 
     .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
     .nav-link { text-decoration: none; padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; white-space: nowrap; }
@@ -109,11 +109,11 @@
 
     @media (max-width: 900px) { .kpis, .charts { grid-template-columns: 1fr; } }
     @media (max-width: 640px) {
-  body { margin: 12px; }
-  .page-logo-wrap { width: 38px; height: 38px; }
-  .page-header h2 { font-size: 23px; line-height: 1.15; }
-  .bar-row { grid-template-columns: minmax(90px, 125px) minmax(0, 1fr) auto; gap: 6px; }
-}
+      body { margin: 12px; }
+      .page-logo-wrap { width: 38px; height: 38px; }
+      .page-header h2 { font-size: 23px; line-height: 1.15; }
+      .bar-row { grid-template-columns: minmax(90px, 125px) minmax(0, 1fr) auto; gap: 6px; }
+    }
 
     @page { margin: 14mm 12mm; }
 
@@ -230,7 +230,7 @@
       </div>
       <div id="residentModalSummary" style="font-size:13px;color:#475569;margin-bottom:8px;"></div>
       <table>
-        <thead><tr><th>Date</th><th>Procedure</th><th>Case #</th><th>Status</th><th>Role</th></tr></thead>
+        <thead><tr><th>Date</th><th>Procedure</th><th>Patient File No</th><th>Status</th><th>Role</th></tr></thead>
         <tbody id="residentModalBody"></tbody>
       </table>
     </div>
@@ -244,6 +244,16 @@
     let currentResidentRows = [];
     let currentResidentName = '';
     let prevDocTitle = document.title;
+
+    function getPatientFileNo(row) {
+      if (!row || typeof row !== 'object') return '';
+      return String(
+        row.patientFileNo ??
+        row['Patient File No'] ??
+        row.patient_file_no ??
+        ''
+      ).trim();
+    }
 
     function getStatusBadgeHtml(status) {
       const raw = String(status || '').trim();
@@ -366,7 +376,13 @@
       document.getElementById('residentModalTitle').textContent = `${doc} — Logbook`;
       document.getElementById('residentModalSummary').textContent = `${currentResidentRows.length} total entries · ${op} operated · ${prep} prepared`;
       document.getElementById('residentModalBody').innerHTML = currentResidentRows.map(r => `
-        <tr><td>${esc(r.date||'')}</td><td>${esc(r.procedure||'')}</td><td>${esc(r.caseNo||'')}</td><td>${getStatusBadgeHtml(r.status||'')}</td><td>${getRoleBadgeHtml(r.role||'')}</td></tr>`).join('');
+        <tr>
+          <td>${esc(r.date||'')}</td>
+          <td>${esc(r.procedure||'')}</td>
+          <td>${esc(getPatientFileNo(r))}</td>
+          <td>${getStatusBadgeHtml(r.status||'')}</td>
+          <td>${getRoleBadgeHtml(r.role||'')}</td>
+        </tr>`).join('');
       document.getElementById('residentModal').classList.add('show');
     }
     function closeResidentModal() {
@@ -396,47 +412,47 @@
       return new URL((img && img.getAttribute('src')) || './icon.png', window.location.href).href;
     }
     function buildPrintLogbookHtml() {
-  const summary = document.getElementById('residentModalSummary').textContent || '';
-  const year = new Date().getFullYear();
-  const logoSrc = getPrintLogoSrc();
-  const logoHtml = logoSrc
-    ? `<img src="${esc(logoSrc)}" alt="Logo" style="width:34px;height:34px;border-radius:8px;object-fit:cover;border:1px solid #cbd5e1;flex:0 0 auto;" />`
-    : `<div style="width:34px;height:34px;border-radius:8px;background:#0f172a;color:#38bdf8;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:0 0 auto;">+</div>`;
+      const summary = document.getElementById('residentModalSummary').textContent || '';
+      const year = new Date().getFullYear();
+      const logoSrc = getPrintLogoSrc();
+      const logoHtml = logoSrc
+        ? `<img src="${esc(logoSrc)}" alt="Logo" style="width:34px;height:34px;border-radius:8px;object-fit:cover;border:1px solid #cbd5e1;flex:0 0 auto;" />`
+        : `<div style="width:34px;height:34px;border-radius:8px;background:#0f172a;color:#38bdf8;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:0 0 auto;">+</div>`;
 
-  const rowsHtml = currentResidentRows.map(r => `
-    <tr>
-      <td style="white-space:nowrap;">${esc(r.date || '')}</td>
-      <td>${esc(r.procedure || '')}</td>
-      <td style="white-space:nowrap;">${esc(r.caseNo || '')}</td>
-      <td>${esc(r.status || '')}</td>
-      <td>${esc(r.role || '')}</td>
-    </tr>
-  `).join('');
-
-  return `
-    <div style="display:flex;align-items:center;gap:10px;padding-bottom:10px;margin-bottom:14px;border-bottom:1px solid #cbd5e1;">
-      ${logoHtml}
-      <div style="font-size:16px;font-weight:700;color:#0f172a;line-height:1.2;">Surgical Attendance &amp; Case Analytics</div>
-    </div>
-    <h2 style="margin:0 0 6px;font-size:20px;">${esc(currentResidentName || 'Resident')} — Logbook</h2>
-    <div style="margin:0 0 12px;font-size:13px;color:#475569;">${esc(summary)}</div>
-    <table>
-      <thead>
+      const rowsHtml = currentResidentRows.map(r => `
         <tr>
-          <th style="white-space:nowrap;">Date</th>
-          <th>Procedure</th>
-          <th style="white-space:nowrap;">File #</th>
-          <th>Status</th>
-          <th>Role</th>
+          <td style="white-space:nowrap;">${esc(r.date || '')}</td>
+          <td>${esc(r.procedure || '')}</td>
+          <td style="white-space:nowrap;">${esc(getPatientFileNo(r))}</td>
+          <td>${esc(r.status || '')}</td>
+          <td>${esc(r.role || '')}</td>
         </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-    <div class="print-copyright" style="margin-top:18px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:11px;color:#64748b;text-align:center;">
-      &copy; ${year} Surgical Attendance &amp; Case Analytics By Dr.Ali AlAhmad. All rights reserved.
-    </div>
-  `;
-}
+      `).join('');
+
+      return `
+        <div style="display:flex;align-items:center;gap:10px;padding-bottom:10px;margin-bottom:14px;border-bottom:1px solid #cbd5e1;">
+          ${logoHtml}
+          <div style="font-size:16px;font-weight:700;color:#0f172a;line-height:1.2;">Surgical Attendance &amp; Case Analytics</div>
+        </div>
+        <h2 style="margin:0 0 6px;font-size:20px;">${esc(currentResidentName || 'Resident')} — Logbook</h2>
+        <div style="margin:0 0 12px;font-size:13px;color:#475569;">${esc(summary)}</div>
+        <table>
+          <thead>
+            <tr>
+              <th style="white-space:nowrap;">Date</th>
+              <th>Procedure</th>
+              <th style="white-space:nowrap;">Patient File No</th>
+              <th>Status</th>
+              <th>Role</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="print-copyright" style="margin-top:18px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:11px;color:#64748b;text-align:center;">
+          &copy; ${year} Surgical Attendance &amp; Case Analytics By Dr.Ali AlAhmad. All rights reserved.
+        </div>
+      `;
+    }
     function exportResidentPdf() {
       const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
       prevDocTitle = document.title;
@@ -492,8 +508,8 @@
       document.body.classList.add('printing-logbook');
     }
     function exportResidentCsv() {
-      const lines = [['Date','Procedure','File #','Status','Role'].join(',')];
-      currentResidentRows.forEach(r => lines.push([r.date,r.procedure,r.caseNo,r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
+      const lines = [['Date','Procedure','Patient File No','Status','Role'].join(',')];
+      currentResidentRows.forEach(r => lines.push([r.date,r.procedure,getPatientFileNo(r),r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
       a.download = `${currentResidentName.replace(/\s+/g,'_')}_logbook.csv`;
