@@ -88,6 +88,8 @@
     button { background: #0f172a; color: #fff; cursor: pointer; flex: 0 0 auto; font-weight: 600; font-size: 13px; }
     .secondary-btn { background: #e2e8f0; color: #0f172a; }
 
+    .card-body.collapsed { display: none; }
+
     .modal-backdrop { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, 0.5); z-index: 9999; }
     .modal-backdrop.show { display: flex; }
     .modal-card { width: min(780px, 100%); max-height: 85vh; overflow: auto; background: #fff; border-radius: 14px; padding: 20px; border: 1px solid #e2e8f0; }
@@ -219,26 +221,28 @@
 
   <div class="card" style="margin-top:12px;">
     <div class="card-header">
-      <h3>Completed Surgeries / Case Dates</h3>
+      <h3>Completed Surgeries</h3>
       <div class="card-actions">
         <input id="caseHistorySearch" type="search" placeholder="Search procedure or file no..." oninput="renderCaseHistory()" />
         <button type="button" class="secondary-btn" onclick="exportCaseHistoryCsv()">Export CSV</button>
+        <button type="button" id="toggleCompletedSurgeriesBtn" class="secondary-btn" onclick="toggleCompletedSurgeries()">Collapse</button>
       </div>
     </div>
-    <div id="caseHistorySummary" style="font-size:13px;color:#475569;margin-bottom:8px;"></div>
-    <div style="overflow:auto;">
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Procedure</th>
-            <th>Patient File No</th>
-            <th>Case #</th>
-            <th>Staff Logged</th>
-          </tr>
-        </thead>
-        <tbody id="caseHistoryBody"></tbody>
-      </table>
+    <div id="completedSurgeriesBody" class="card-body">
+      <div id="caseHistorySummary" style="font-size:13px;color:#475569;margin-bottom:8px;"></div>
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Patient File No</th>
+              <th>Procedure</th>
+              <th>Operators</th>
+            </tr>
+          </thead>
+          <tbody id="caseHistoryBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -269,6 +273,7 @@
     let currentResidentRows = [];
     let currentResidentName = '';
     let currentCaseHistoryRows = [];
+    let isCompletedSurgeriesCollapsed = false;
     let prevDocTitle = document.title;
 
     function getPatientFileNo(row) {
@@ -395,6 +400,13 @@
           <div class="bar-meta"><span>${x.count}</span><span class="stat-pill">${((x.count/total)*100).toFixed(1)}%</span><span class="stat-pill op">Op ${x.op}</span></div>
         </div>`).join('');
     }
+    function toggleCompletedSurgeries() {
+      isCompletedSurgeriesCollapsed = !isCompletedSurgeriesCollapsed;
+      const bodyEl = document.getElementById('completedSurgeriesBody');
+      const btnEl = document.getElementById('toggleCompletedSurgeriesBtn');
+      if (bodyEl) bodyEl.classList.toggle('collapsed', isCompletedSurgeriesCollapsed);
+      if (btnEl) btnEl.textContent = isCompletedSurgeriesCollapsed ? 'Expand' : 'Collapse';
+    }
     function getCaseHistoryList(rows = getFilteredRows()) {
       const byKey = new Map();
       rows.forEach(r => {
@@ -407,17 +419,24 @@
             iso: parseIso(r.date),
             procedure: r.procedure || 'Unspecified',
             patientFileNo: getPatientFileNo(r),
-            caseNo: r.caseNo || '',
-            staffCount: 0,
+            operators: new Set(),
           });
         }
         const item = byKey.get(key);
-        item.staffCount += 1;
         if (!item.patientFileNo && getPatientFileNo(r)) {
           item.patientFileNo = getPatientFileNo(r);
         }
+        const doc = String(r.doctor || '').trim();
+        if (doc && /operat/i.test(r.role || '')) {
+          item.operators.add(doc);
+        }
       });
-      return Array.from(byKey.values()).sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
+      return Array.from(byKey.values())
+        .map(item => ({
+          ...item,
+          operatorsText: Array.from(item.operators).sort((a, b) => a.localeCompare(b)).join(', '),
+        }))
+        .sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
     }
     function renderCaseHistory(rows = getFilteredRows()) {
       const q = (document.getElementById('caseHistorySearch')?.value || '').trim().toLowerCase();
@@ -426,7 +445,7 @@
         return (
           String(item.procedure).toLowerCase().includes(q) ||
           String(item.patientFileNo).toLowerCase().includes(q) ||
-          String(item.caseNo).toLowerCase().includes(q) ||
+          String(item.operatorsText).toLowerCase().includes(q) ||
           String(item.date).toLowerCase().includes(q)
         );
       });
@@ -441,26 +460,25 @@
         ? list.map(item => `
             <tr>
               <td style="white-space:nowrap;">${esc(item.date)}</td>
-              <td>${esc(item.procedure)}</td>
               <td style="white-space:nowrap;">${esc(item.patientFileNo)}</td>
-              <td style="white-space:nowrap;">${esc(item.caseNo)}</td>
-              <td>${item.staffCount}</td>
+              <td>${esc(item.procedure)}</td>
+              <td>${esc(item.operatorsText || '—')}</td>
             </tr>
           `).join('')
-        : `<tr><td colspan="5" style="color:#64748b;">No matching surgeries found.</td></tr>`;
+        : `<tr><td colspan="4" style="color:#64748b;">No matching surgeries found.</td></tr>`;
     }
     function exportCaseHistoryCsv() {
-      const lines = [['Date', 'Procedure', 'Patient File No', 'Case #', 'Staff Logged'].join(',')];
+      const lines = [['Date', 'Patient File No', 'Procedure', 'Operators'].join(',')];
       currentCaseHistoryRows.forEach(item => {
         lines.push(
-          [item.date, item.procedure, item.patientFileNo, item.caseNo, item.staffCount]
+          [item.date, item.patientFileNo, item.procedure, item.operatorsText]
             .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`)
             .join(',')
         );
       });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
-      a.download = 'surgeries_by_date.csv';
+      a.download = 'completed_surgeries.csv';
       a.click();
     }
     function openResidentModal(doc) {
