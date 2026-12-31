@@ -15,7 +15,7 @@
 
   <style>
     *, *::before, *::after { box-sizing: border-box; }
-    html, body { max-width: 100%; overflow-x: hidden; }
+    html, body { max-width: 100%; }
     body { font-family: system-ui, -apple-system, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
 
     .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
@@ -378,27 +378,60 @@
         </table>
       `;
     }
-    function exportResidentPdf() {
-      const sheet = document.getElementById('printLogbookSheet');
-      const prevTitle = document.title;
-      const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
+function exportResidentPdf() {
+  const htmlDoc = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${esc(currentResidentName || 'Resident_Logbook')} — Logbook</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; color: #0f172a; background: #fff; }
+    h2 { margin: 0 0 6px; font-size: 20px; }
+    .meta { margin: 0 0 14px; font-size: 13px; color: #475569; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
+    th { background: #f8fafc; }
+    @media print { body { margin: 0; } }
+  </style>
+</head>
+<body>
+  ${buildPrintLogbookHtml()}
+  <script>
+    window.onload = function () {
+      setTimeout(function () { window.print(); }, 250);
+    };
+  <\/script>
+</body>
+</html>`;
 
-      sheet.innerHTML = buildPrintLogbookHtml();
-      document.title = `${safeName}_Logbook`;
+  const printWin = window.open('', '_blank');
+  if (printWin && printWin.document) {
+    printWin.document.open();
+    printWin.document.write(htmlDoc);
+    printWin.document.close();
+    return;
+  }
 
-      let cleaned = false;
-      const cleanup = () => {
-        if (cleaned) return;
-        cleaned = true;
-        document.title = prevTitle;
-        sheet.innerHTML = '';
-        window.removeEventListener('afterprint', cleanup);
-      };
+  // Fallback if popups are blocked: use #printLogbookSheet without overflow-x: hidden
+  const sheet = document.getElementById('printLogbookSheet');
+  const prevTitle = document.title;
+  const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
+  sheet.innerHTML = buildPrintLogbookHtml();
+  document.title = `${safeName}_Logbook`;
 
-      window.addEventListener('afterprint', cleanup);
-      window.print();
-      setTimeout(cleanup, 15000);
-    }
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    document.title = prevTitle;
+    sheet.innerHTML = '';
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup);
+  window.print();
+  setTimeout(cleanup, 15000);
+}
     function exportResidentCsv() {
       const lines = [['Date','Procedure','Case #','Status','Role'].join(',')];
       currentResidentRows.forEach(r => lines.push([r.date,r.procedure,r.caseNo,r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
