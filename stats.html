@@ -395,16 +395,26 @@
         </table>
       `;
     }
-    function exportResidentPdf() {
-      const isStandalone =
-        window.navigator.standalone === true ||
-        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    function isTouchOrIos() {
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
+}
 
-      const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
-      prevDocTitle = document.title;
+function triggerSheetPrint() {
+  const prevTitle = document.title;
+  const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
+  document.title = `${safeName}_Logbook`;
+  window.print();
+  setTimeout(() => { document.title = prevTitle; }, 1500);
+}
 
-      if (!isStandalone) {
-        const htmlDoc = `<!doctype html>
+function exportResidentPdf() {
+  const safeName = (currentResidentName || 'Resident_Logbook').replace(/\s+/g, '_');
+  prevDocTitle = document.title;
+
+  // On iOS/mobile (including Home Screen PWA), stay in-app so Back to App always works
+  if (!isTouchOrIos()) {
+    const htmlDoc = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -427,32 +437,30 @@
     <button onclick="window.close()">Close</button>
   </div>
   ${buildPrintLogbookHtml()}
-  <script>
-    window.onload = function () { setTimeout(function () { window.print(); }, 250); };
-  <\/script>
 </body>
 </html>`;
-        const printWin = window.open('', '_blank');
-        if (printWin && printWin.document) {
-          printWin.document.open();
-          printWin.document.write(htmlDoc);
-          printWin.document.close();
-          return;
-        }
-      }
-
-      // Standalone Home Screen mode: stay in-app with an explicit Back to App button
-      const sheet = document.getElementById('printLogbookSheet');
-      document.title = `${safeName}_Logbook`;
-      sheet.innerHTML = `
-        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-          <button type="button" onclick="window.print()">Print / Save PDF</button>
-          <button type="button" class="secondary-btn" onclick="exitStandalonePrint()">Back to App</button>
-        </div>
-        ${buildPrintLogbookHtml()}
-      `;
-      document.body.classList.add('printing-logbook');
+    const printWin = window.open('', '_blank');
+    if (printWin && printWin.document) {
+      printWin.document.open();
+      printWin.document.write(htmlDoc);
+      printWin.document.close();
+      printWin.focus();
+      setTimeout(() => { try { printWin.print(); } catch (_) {} }, 300);
+      return;
     }
+  }
+
+  const sheet = document.getElementById('printLogbookSheet');
+  document.title = `${safeName}_Logbook`;
+  sheet.innerHTML = `
+    <div class="no-print" style="position:sticky;top:0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;padding:10px 0 12px;margin-bottom:10px;background:#fff;border-bottom:1px solid #e2e8f0;">
+      <button type="button" onclick="triggerSheetPrint()">Print / Save PDF</button>
+      <button type="button" class="secondary-btn" onclick="exitStandalonePrint()">Back to App</button>
+    </div>
+    ${buildPrintLogbookHtml()}
+  `;
+  document.body.classList.add('printing-logbook');
+}
     function exportResidentCsv() {
       const lines = [['Date','Procedure','Case #','Status','Role'].join(',')];
       currentResidentRows.forEach(r => lines.push([r.date,r.procedure,r.caseNo,r.status,r.role].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')));
