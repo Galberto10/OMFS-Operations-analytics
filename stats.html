@@ -217,6 +217,31 @@
     <div id="procedureMixChart"></div>
   </div>
 
+  <div class="card" style="margin-top:12px;">
+    <div class="card-header">
+      <h3>Completed Surgeries / Case Dates</h3>
+      <div class="card-actions">
+        <input id="caseHistorySearch" type="search" placeholder="Search procedure or file no..." oninput="renderCaseHistory()" />
+        <button type="button" class="secondary-btn" onclick="exportCaseHistoryCsv()">Export CSV</button>
+      </div>
+    </div>
+    <div id="caseHistorySummary" style="font-size:13px;color:#475569;margin-bottom:8px;"></div>
+    <div style="overflow:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Procedure</th>
+            <th>Patient File No</th>
+            <th>Case #</th>
+            <th>Staff Logged</th>
+          </tr>
+        </thead>
+        <tbody id="caseHistoryBody"></tbody>
+      </table>
+    </div>
+  </div>
+
   <div id="residentModal" class="modal-backdrop" onclick="closeResidentModal()">
     <div class="modal-card" onclick="event.stopPropagation()">
       <div class="card-header">
@@ -243,6 +268,7 @@
     let rawData = { rows: [] };
     let currentResidentRows = [];
     let currentResidentName = '';
+    let currentCaseHistoryRows = [];
     let prevDocTitle = document.title;
 
     function getPatientFileNo(row) {
@@ -343,6 +369,7 @@
         </div>`).join('');
 
       renderProcedureMix(rows);
+      renderCaseHistory(rows);
     }
     function renderProcedureMix(rows = getFilteredRows()) {
       const limit = document.getElementById('procedureMixLimit').value;
@@ -367,6 +394,74 @@
           <div class="bar-track"><div class="bar-fill" style="width:${(x.count/max)*100}%"></div></div>
           <div class="bar-meta"><span>${x.count}</span><span class="stat-pill">${((x.count/total)*100).toFixed(1)}%</span><span class="stat-pill op">Op ${x.op}</span></div>
         </div>`).join('');
+    }
+    function getCaseHistoryList(rows = getFilteredRows()) {
+      const byKey = new Map();
+      rows.forEach(r => {
+        const key = String(r.caseNo || r.submissionId || `${r.date}::${r.procedure}`).trim();
+        if (!key) return;
+        if (!byKey.has(key)) {
+          byKey.set(key, {
+            key,
+            date: r.date || '',
+            iso: parseIso(r.date),
+            procedure: r.procedure || 'Unspecified',
+            patientFileNo: getPatientFileNo(r),
+            caseNo: r.caseNo || '',
+            staffCount: 0,
+          });
+        }
+        const item = byKey.get(key);
+        item.staffCount += 1;
+        if (!item.patientFileNo && getPatientFileNo(r)) {
+          item.patientFileNo = getPatientFileNo(r);
+        }
+      });
+      return Array.from(byKey.values()).sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
+    }
+    function renderCaseHistory(rows = getFilteredRows()) {
+      const q = (document.getElementById('caseHistorySearch')?.value || '').trim().toLowerCase();
+      const list = getCaseHistoryList(rows).filter(item => {
+        if (!q) return true;
+        return (
+          String(item.procedure).toLowerCase().includes(q) ||
+          String(item.patientFileNo).toLowerCase().includes(q) ||
+          String(item.caseNo).toLowerCase().includes(q) ||
+          String(item.date).toLowerCase().includes(q)
+        );
+      });
+
+      currentCaseHistoryRows = list;
+      const summaryEl = document.getElementById('caseHistorySummary');
+      const bodyEl = document.getElementById('caseHistoryBody');
+      if (!summaryEl || !bodyEl) return;
+
+      summaryEl.textContent = `${list.length} unique surgeries in current filter`;
+      bodyEl.innerHTML = list.length
+        ? list.map(item => `
+            <tr>
+              <td style="white-space:nowrap;">${esc(item.date)}</td>
+              <td>${esc(item.procedure)}</td>
+              <td style="white-space:nowrap;">${esc(item.patientFileNo)}</td>
+              <td style="white-space:nowrap;">${esc(item.caseNo)}</td>
+              <td>${item.staffCount}</td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="5" style="color:#64748b;">No matching surgeries found.</td></tr>`;
+    }
+    function exportCaseHistoryCsv() {
+      const lines = [['Date', 'Procedure', 'Patient File No', 'Case #', 'Staff Logged'].join(',')];
+      currentCaseHistoryRows.forEach(item => {
+        lines.push(
+          [item.date, item.procedure, item.patientFileNo, item.caseNo, item.staffCount]
+            .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`)
+            .join(',')
+        );
+      });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+      a.download = 'surgeries_by_date.csv';
+      a.click();
     }
     function openResidentModal(doc) {
       currentResidentName = doc;
