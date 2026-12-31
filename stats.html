@@ -33,27 +33,14 @@
     .page-logo-wrap.is-fallback .page-logo-fallback { display: block; }
     .page-header h2 { margin: 0; font-size: 23px; line-height: 1.2; }
 
-    .nav-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .nav-links { display: flex; gap: 8px; align-items: center; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .nav-link {
       text-decoration: none; padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600;
       border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
     }
     .nav-link.active { background: #0f172a; color: #fff; border-color: #0f172a; }
 
-    .export-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .action-btn {
-      padding: 8px 12px; font-size: 13px; font-weight: 600; border-radius: 8px;
-      border: 1px solid #cbd5e1; background: #fff; color: #0f172a; cursor: pointer;
-    }
-    .action-btn:hover:not(:disabled) { background: #e2e8f0; }
-    .action-btn.primary { background: #0f172a; color: #fff; border-color: #0f172a; }
-    .action-btn.primary:hover:not(:disabled) { background: #1e293b; }
-
-    .print-meta {
-      display: none; margin: 0 0 12px; padding: 8px 12px; border: 1px solid #cbd5e1;
-      border-radius: 8px; background: #f8fafc; font-size: 12px; color: #334155;
-    }
+    .print-meta { display: none; margin: 0 0 12px; font-size: 12px; color: #475569; }
 
     .row { display: grid; gap: 12px; margin-bottom: 16px; }
     .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -112,12 +99,12 @@
     @media print {
       @page { size: auto; margin: 12mm; }
       body { margin: 0; background: #fff; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .nav-links, .export-actions, .toolbar, .preset-bar, .error-banner, .status-note { display: none !important; }
+      .nav-links, .toolbar, .preset-bar, .error-banner, .status-note { display: none !important; }
       .print-meta { display: block; }
       .row { gap: 10px; margin-bottom: 12px; }
       .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .charts { grid-template-columns: 1fr; }
-      .chart-box { height: 240px; }
+      .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chart-box { height: 220px; }
       .card { break-inside: avoid; page-break-inside: avoid; border-color: #cbd5e1; }
       .table-wrap { overflow: visible; }
       table { min-width: 0; }
@@ -133,17 +120,11 @@
       </div>
       <h2>Surgical Statistics &amp; Charts</h2>
     </div>
-    <div class="nav-group">
-      <nav class="nav-links" aria-label="Primary">
-        <a class="nav-link" href="./index.html">Operations &amp; Log</a>
-        <a class="nav-link active" href="./stats.html">Statistics &amp; Charts</a>
-      </nav>
-      <div class="export-actions">
-        <button type="button" class="action-btn primary" onclick="printStatsReport()">Print / Save PDF</button>
-        <button type="button" class="action-btn" onclick="saveAllChartsPng()">Save Charts (PNG)</button>
-        <button type="button" class="action-btn" onclick="exportStatsCsv()">Export CSV</button>
-      </div>
-    </div>
+    <nav class="nav-links" aria-label="Primary">
+      <a class="nav-link" href="./index.html">Operations &amp; Log</a>
+      <a class="nav-link active" href="./stats.html">Statistics &amp; Charts</a>
+      <button type="button" class="nav-link" onclick="printStatsReport()">Print / Save PDF</button>
+    </nav>
   </div>
 
   <div id="errorBanner" class="error-banner" role="alert">
@@ -231,7 +212,6 @@
 
     let latestLeaderboard = [];
     let latestProfSummary = [];
-    let latestRows = [];
     const charts = {};
 
     function getApiUrl() { return (localStorage.getItem('omfs_api_url') || '').trim(); }
@@ -370,20 +350,8 @@
       if (!canvas || typeof Chart === 'undefined') return;
       if (charts[canvasId]) charts[canvasId].destroy();
 
-      const whiteBgPlugin = {
-        id: 'whiteBg',
-        beforeDraw(chart) {
-          const { ctx, width, height } = chart;
-          ctx.save();
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, width, height);
-          ctx.restore();
-        },
-      };
-
       charts[canvasId] = new Chart(canvas, {
         type,
-        plugins: [whiteBgPlugin],
         data: { labels, datasets },
         options: {
           responsive: true,
@@ -424,7 +392,6 @@
         });
       }
 
-      latestRows = rows;
       const filteredComp = computeAnalyticsFromRows(rows);
       const hasFilters = Boolean(docFilter || procFilter || profFilter || startIso || endIso);
 
@@ -519,49 +486,6 @@
     function printStatsReport() {
       updatePrintMeta();
       window.print();
-    }
-
-    function downloadDataUrl(url, filename) {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-
-    function saveAllChartsPng() {
-      const canvases = Array.from(document.querySelectorAll('canvas'));
-      if (!canvases.length) return;
-      const stamp = new Date().toISOString().slice(0, 10);
-      canvases.forEach((canvas, idx) => {
-        const exportCanvas = document.createElement('canvas');
-        exportCanvas.width = canvas.width;
-        exportCanvas.height = canvas.height;
-        const ctx = exportCanvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-        ctx.drawImage(canvas, 0, 0);
-        const label = (canvas.id || `chart_${idx + 1}`).replace(/[^a-z0-9]+/gi, '_').toLowerCase();
-        downloadDataUrl(exportCanvas.toDataURL('image/png'), `surgical_${label}_${stamp}.png`);
-      });
-    }
-
-    function exportStatsCsv() {
-      const stamp = new Date().toISOString().slice(0, 10);
-      const lines = [
-        ['Section', 'Name', 'Weighted Attendance %', 'Attended', 'Eligible', 'Operated', 'Prepared', 'Unique Cases'].join(','),
-        ...latestLeaderboard.map((d) => [
-          'Leaderboard', d.doctor, d.weightedAttendancePct, d.attended, d.eligible, d.operated, d.prepared, ''
-        ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')),
-        ...latestProfSummary.map((p) => [
-          'Prof Summary', p.prof, '', '', '', '', '', p.cases
-        ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')),
-      ];
-      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      downloadDataUrl(url, `surgical_statistics_${stamp}.csv`);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function buildUrl(action, extra = {}) {
